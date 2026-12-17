@@ -75,7 +75,7 @@ input{font:inherit;color:var(--text)}
 .fact{min-width:0}
 .fact dt{margin:0;font-size:9.5px;line-height:1.1;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#8fb8a6}
 .fact dd{margin:1px 0 0;font-size:12px;line-height:1.25;color:#e6f5ee;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.pricePanel{--lead:#245943;--lead-tint:transparent;flex:none;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--lead);border-radius:12px;padding:5px 10px 7px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 10px;position:relative;overflow:hidden;transition:border-color .2s}
+.pricePanel{--lead:#245943;--lead-tint:transparent;flex:none;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--lead);border-radius:12px;padding:5px 8px 5px 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 8px;position:relative;overflow:hidden;transition:border-color .2s}
 .pricePanel::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 5%,var(--lead-tint) 48%,transparent 92%);transform:translateX(-100%);opacity:0}
 .pricePanel.sweep::before{animation:sweepBg .72s ease-out}
 @keyframes sweepBg{0%{transform:translateX(-100%);opacity:1}100%{transform:translateX(100%);opacity:0}}
@@ -89,12 +89,20 @@ input{font:inherit;color:var(--text)}
 .lead{font-size:13px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dceee5}
 .lead.good{color:var(--green)}
 .lead.bad{color:var(--red)}
-.clock{font-size:13px;font-weight:800;color:#dceee5;margin-top:1px;white-space:nowrap}
-.timerTrack{grid-column:1/-1;height:7px;margin-top:4px;border-radius:99px;background:#123a2b;overflow:hidden}
-.timerFill{height:100%;width:100%;border-radius:99px;background:var(--gold);transition:width .2s linear}
-.pricePanel.call .timerFill{background:#ff9f1a}
-.pricePanel.twice .timerFill{background:var(--danger)}
+.call{display:block;font-size:11px;font-weight:900;letter-spacing:.35px;line-height:1.3;color:#ffb347;white-space:nowrap;text-transform:uppercase}
+.call[hidden]{display:none}
+.pricePanel.twice .call{color:#ff8f8f}
+.ringWrap{position:relative;width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;z-index:1}
+.ringSvg{width:56px;height:56px;display:block;overflow:visible}
+.ringTrack{fill:none;stroke:#123a2b;stroke-width:5}
+.ringArc{fill:none;stroke:var(--gold);stroke-width:5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:30px 30px;transition:stroke-dashoffset .22s linear,stroke .2s}
+.pricePanel.call .ringArc{stroke:#ff9f1a}
+.pricePanel.twice .ringArc{stroke:var(--danger)}
+.clock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;color:#f2fff8;line-height:1;font-variant-numeric:tabular-nums}
 .pricePanel.twice .clock{color:#ff9a9a}
+.pricePanel.twice .ringWrap{animation:heartbeat .82s ease-in-out infinite}
+@keyframes heartbeat{0%,100%{transform:scale(1)}18%{transform:scale(1.12)}36%{transform:scale(1)}54%{transform:scale(1.08)}}
+.pricePanel.war .warBadge{margin-top:2px}
 .live.outbid .pricePanel{animation:outbidFlash .55s ease-out}
 @keyframes outbidFlash{0%{background:#6b1d24;border-color:var(--danger)}100%{background:var(--panel);border-color:var(--line)}}
 .liveBottom{flex:none;display:flex;align-items:center;gap:6px;min-height:48px;position:relative;justify-content:flex-end}
@@ -199,16 +207,28 @@ input{font:inherit;color:var(--text)}
 @keyframes paddleHit{0%{transform:translateY(0) scale(1)}30%{transform:translateY(4px) scale(.962) rotate(-.7deg)}65%{transform:translateY(1px) scale(1.012) rotate(.2deg)}100%{transform:translateY(0) scale(1)}}
 .bidBtn:disabled{background:#1b3d2e;color:#87ab99;border:1px solid #2c5a46}
 .bidBtn.pending{opacity:.7}
-#soldFx{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,12,8,.72);pointer-events:none}
-#soldFx[hidden]{display:none}
-.soldbox{text-align:center;transform:rotate(-4deg)}
-.stamp{font-size:clamp(54px,18vw,96px);font-weight:900;letter-spacing:2px;color:#f5b700;border:6px solid #f5b700;border-radius:14px;padding:2px 16px;background:rgba(7,26,20,.9);text-shadow:0 4px 0 rgba(0,0,0,.35);box-shadow:0 8px 30px rgba(0,0,0,.45)}
+#soldFx,#unsoldFx{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,12,8,.72);pointer-events:none}
+#unsoldFx{background:rgba(9,12,11,.8)}
+#soldFx[hidden],#unsoldFx[hidden]{display:none}
+.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.soldbox{position:relative;text-align:center;transform:rotate(-4deg)}
+.hammer{position:absolute;left:6%;top:-38px;font-size:46px;line-height:1;opacity:0;pointer-events:none;filter:drop-shadow(0 5px 6px rgba(0,0,0,.55));transform-origin:80% 80%}
+.stamp{display:inline-block;font-size:clamp(54px,18vw,96px);font-weight:900;letter-spacing:2px;color:#f5b700;border:6px solid #f5b700;border-radius:14px;padding:2px 16px;background:rgba(7,26,20,.9);text-shadow:0 4px 0 rgba(0,0,0,.35);box-shadow:0 8px 30px rgba(0,0,0,.45)}
+.stamp.grey{color:#aab8b2;border-color:#788781;background:rgba(19,25,23,.94);text-shadow:0 4px 0 rgba(0,0,0,.45);font-size:clamp(40px,13vw,72px);letter-spacing:1.5px;padding:4px 14px}
 .soldname{font-size:26px;font-weight:800;margin-top:14px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.55)}
-.soldmeta{font-size:18px;color:#ffe08a;margin-top:4px;text-shadow:0 2px 6px rgba(0,0,0,.55)}
-#soldFx.show{animation:fadeIn .25s ease-out both}
-#soldFx.show .stamp{animation:stampIn .6s cubic-bezier(.2,1.6,.4,1) both}
+.soldmeta{font-size:18px;font-weight:800;color:var(--tc,#ffe08a);margin-top:4px;text-shadow:0 2px 6px rgba(0,0,0,.55)}
+#unsoldFx .soldname{color:#dbe5e1}
+#unsoldFx .soldmeta{color:#9fb0aa}
+#soldFx.show{animation:fadeIn .22s ease-out both}
+#soldFx.show .soldbox{animation:boxHit .5s ease-out .24s both}
+#soldFx.show .hammer{animation:hammerStrike .62s cubic-bezier(.3,.7,.4,1) both}
+#soldFx.show .stamp{animation:stampIn .55s cubic-bezier(.2,1.6,.4,1) .22s both}
+#unsoldFx.show{animation:fadeIn .22s ease-out both}
+#unsoldFx.show .stamp{animation:stampIn .5s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes stampIn{0%{transform:scale(.2) rotate(-25deg);opacity:0}60%{transform:scale(1.15) rotate(3deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes hammerStrike{0%{opacity:0;transform:translate(-48px,-66px) rotate(-62deg)}16%{opacity:1}54%{opacity:1;transform:translate(0,12px) rotate(10deg)}68%{transform:translate(-4px,-9px) rotate(-6deg)}100%{opacity:1;transform:translate(-2px,0) rotate(0)}}
+@keyframes boxHit{0%{transform:rotate(-4deg) translateY(0)}30%{transform:rotate(-4deg) translateY(5px) scale(.975)}62%{transform:rotate(-4deg) translateY(-2px)}100%{transform:rotate(-4deg) translateY(0)}}
 #toast{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:90vw;padding:10px 16px;border-radius:999px;background:#10241c;color:#fff;font-size:13px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.4)}
 #toast[hidden]{display:none}
 @media (max-width:340px){
@@ -283,8 +303,11 @@ input{font:inherit;color:var(--text)}
       </section>
       <section id="pricePanel" class="pricePanel">
         <div id="price" class="price">₹0</div>
-        <div class="priceMeta"><div id="lead" class="lead">No bids yet</div><div id="clock" class="clock">—</div><div id="war" class="warBadge" hidden>🔥 BID WAR <span id="warBids">4</span></div></div>
-        <div class="timerTrack"><div id="timerFill" class="timerFill"></div></div>
+        <div class="priceMeta"><div id="lead" class="lead">No bids yet</div><div id="call" class="call" hidden></div><div id="war" class="warBadge" hidden>🔥 BID WAR <span id="warBids">4</span></div></div>
+        <div id="ringWrap" class="ringWrap" aria-hidden="true">
+          <svg class="ringSvg" viewBox="0 0 60 60"><circle class="ringTrack" cx="30" cy="30" r="25"/><circle id="ringArc" class="ringArc" cx="30" cy="30" r="25" pathLength="100"/></svg>
+          <div id="clock" class="clock">—</div>
+        </div>
       </section>
       <div id="midArea" class="midArea">
         <button id="activityFeed" class="feed" type="button" aria-label="Recent chat and sales — open Chat">
@@ -343,7 +366,8 @@ input{font:inherit;color:var(--text)}
     </footer>
   </div>
 </div>
-<div id="soldFx" hidden aria-hidden="true"><div class="soldbox"><div class="stamp">SOLD!</div><div id="soldName" class="soldname"></div><div id="soldMeta" class="soldmeta"></div></div></div>
+<div id="soldFx" hidden aria-hidden="true"><canvas id="confetti" class="confetti"></canvas><div class="soldbox"><div class="hammer" aria-hidden="true">🔨</div><div class="stamp">SOLD!</div><div id="soldName" class="soldname"></div><div id="soldMeta" class="soldmeta"></div></div></div>
+<div id="unsoldFx" hidden aria-hidden="true"><div class="soldbox"><div class="stamp grey">UNSOLD</div><div id="unsoldName" class="soldname"></div><div id="unsoldMeta" class="soldmeta"></div></div></div>
 <div id="toast" hidden role="status" aria-live="polite"></div>
 <script src="/socket.io/socket.io.min.js"></script>
 <script>
@@ -406,7 +430,8 @@ let seat = -1, S = null, prevS = null, ends = 0, pEnds = 0, cancelEnds = 0, canc
 let pendingBid = false, pendingTimer = 0, everConnected = false, sheetOpen = null, chatUnread = 0, pauseConfirmOpen = false;
 let identity = loadIdentity(), idEditing = false;
 let lastCur = null, lastBadges = '', lastFacts = '', lastSquads = '', lastUnsold = '', lastPick = '', lastLobby = '';
-let outbidTimer = 0, soldTimer = 0, iBid = false, feed = [], lastFeed = '';
+let outbidTimer = 0, soldTimer = 0, unsoldTimer = 0, iBid = false, feed = [], lastFeed = '';
+let ringPlayer = null, confettiRaf = 0, confettiTimer = 0, confettiCtx = null;
 
 function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
 function setClass(el, cls, on) { if (el) el.classList.toggle(cls, !!on); }
@@ -529,7 +554,8 @@ s.on('state', x => {
   cancelEnds = o && !o.online && o.cancelIn > 0 ? Date.now() + o.cancelIn * 1000 : 0;
   if (x.cur && x.cur.name !== lastCur) { lastCur = x.cur.name; iBid = false; }
   if (!x.cur) { lastCur = null; iBid = false; }
-  if (x.phase !== 'live') { pricePlayer = null; lastLead = null; shownPlayer = ''; }
+  if (x.phase !== 'live') { pricePlayer = null; lastLead = null; shownPlayer = ''; ringPlayer = null; }
+  if (x.phase === 'lobby') clearOverlays();
   if (x.phase === 'live' && x.lead === seat && seat >= 0) iBid = true;
   if (prevS && x.phase === 'live' && prevS.phase === 'live' && prevS.cur && x.cur && prevS.cur.name === x.cur.name && prevS.lead === seat && x.lead !== seat && x.lead !== null) flashOutbid();
   if (x.phase !== 'live') closePauseConfirm();
@@ -543,17 +569,76 @@ function flashOutbid() {
   if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
   toast('Outbid! Bid back to take the lead.');
 }
+function clearConfetti() {
+  cancelAnimationFrame(confettiRaf); clearTimeout(confettiTimer);
+  const cv = $('confetti');
+  if (confettiCtx && cv) { try { confettiCtx.clearRect(0, 0, cv.width, cv.height); } catch (e) {} }
+  confettiCtx = null;
+}
+function fireConfetti(color) {
+  clearConfetti();
+  if (reduceMotion()) return;
+  const cv = $('confetti'); if (!cv || !cv.getContext) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = cv.width = Math.round(innerWidth * dpr), h = cv.height = Math.round(innerHeight * dpr);
+  const ctx = confettiCtx = cv.getContext('2d'); if (!ctx) return;
+  const cols = [color, '#ffc928', '#ffffff', '#ffe08a'], parts = [];
+  const cx = w * 0.5, cy = h * 0.42;
+  for (let i = 0; i < 72; i++) {
+    const ang = -Math.PI * (0.12 + 0.76 * Math.random());
+    const sp = (0.55 + Math.random() * 1.05) * Math.min(w, h) * 1.25;
+    parts.push({ x: cx + (Math.random() - 0.5) * w * 0.22, y: cy + (Math.random() - 0.5) * h * 0.04,
+      vx: Math.cos(ang) * sp * 0.95, vy: Math.sin(ang) * sp, w: (5 + Math.random() * 6) * dpr, h: (8 + Math.random() * 8) * dpr,
+      rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 14, c: cols[i % cols.length] });
+  }
+  const t0 = performance.now(), life = 1500; let last = t0;
+  ctx.clearRect(0, 0, w, h);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / life), dt = Math.min(0.05, (now - last) / 1000); last = now;
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalAlpha = Math.max(0, 1 - k * k * k);
+    const g = h * 1.9;
+    for (const p of parts) {
+      p.vy += g * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * (0.35 + 0.65 * Math.abs(Math.cos(p.rot * 0.8))));
+      ctx.restore();
+    }
+    if (k < 1) confettiRaf = requestAnimationFrame(step);
+    else { ctx.clearRect(0, 0, w, h); confettiCtx = null; }
+  };
+  confettiRaf = requestAnimationFrame(step);
+}
+function clearOverlays() {
+  clearTimeout(soldTimer); clearTimeout(unsoldTimer); clearConfetti();
+  const sf = $('soldFx'), uf = $('unsoldFx');
+  if (sf) { sf.hidden = true; sf.classList.remove('show'); }
+  if (uf) { uf.hidden = true; uf.classList.remove('show'); }
+}
 s.on('sold', d => {
   const html = '<b>SOLD</b> ' + esc(d.name) + ' to ' + esc(d.team) + ' for ₹' + d.price;
   if (!(feed.length && feed[feed.length - 1].kind === 'sale' && feed[feed.length - 1].html === html)) pushFeed({ kind: 'sale', html }, true);
+  clearTimeout(unsoldTimer);
+  const uf = $('unsoldFx'); if (uf) { uf.hidden = true; uf.classList.remove('show'); }
   const fx = $('soldFx'); if (!fx) return;
   const col = /^#[0-9a-f]{6}$/i.test(String(d.color || '')) ? d.color : '#ffc928';
   paintTeam(fx, col);
   $('soldName').textContent = d.name;
   $('soldMeta').textContent = (d.emoji ? d.emoji + ' ' : '') + d.team + ' · ' + fmt(d.price);
   fx.hidden = false; fx.classList.remove('show'); void fx.offsetWidth; fx.classList.add('show');
+  fireConfetti(col);
   clearTimeout(soldTimer);
-  soldTimer = setTimeout(() => { fx.hidden = true; fx.classList.remove('show'); }, 2400);
+  soldTimer = setTimeout(() => { fx.hidden = true; fx.classList.remove('show'); clearConfetti(); }, 2400);
+});
+s.on('unsold', d => {
+  clearTimeout(soldTimer);
+  const sf = $('soldFx'); if (sf) { sf.hidden = true; sf.classList.remove('show'); clearConfetti(); }
+  const fx = $('unsoldFx'); if (!fx) return;
+  $('unsoldName').textContent = d.name;
+  $('unsoldMeta').textContent = 'Base ' + fmt(d.base) + ' · back in Round 2';
+  fx.hidden = false; fx.classList.remove('show'); void fx.offsetWidth; fx.classList.add('show');
+  clearTimeout(unsoldTimer);
+  unsoldTimer = setTimeout(() => { fx.hidden = true; fx.classList.remove('show'); }, 1900);
 });
 let toastTimer;
 function toast(text) { const el = $('toast'); el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2200); }
@@ -780,22 +865,28 @@ function renderUnsold() {
 }
 function updateTimer() {
   if (!S || S.phase !== 'live') return;
-  const panel = $('pricePanel'), clock = $('clock'), fill = $('timerFill');
+  const panel = $('pricePanel'), clock = $('clock'), arc = $('ringArc'), call = $('call');
+  if (!panel || !clock || !arc || !call) return;
+  const dur = S.duration || (S.lead === null ? 20000 : 10000);
+  const remain = S.paused ? Math.max(0, S.left) : Math.max(0, ends - Date.now());
+  const frac = Math.max(0, Math.min(1, remain / dur));
+  const sec = Math.max(0, Math.ceil(remain / 1000));
+  const isNewPlayer = !!(S.cur && S.cur.name !== ringPlayer);
+  if (isNewPlayer) { ringPlayer = S.cur.name; arc.style.transition = 'none'; }
+  arc.style.strokeDashoffset = String(100 * (1 - frac));
+  if (isNewPlayer) requestAnimationFrame(() => { arc.style.transition = ''; });
   if (S.paused) {
-    const txt = S.pauseLeft === null ? 'Paused' : 'Paused ' + fmtTime(Math.max(0, pEnds - Date.now()));
-    setText(clock, txt);
-    const pct = S.duration ? Math.max(0, Math.min(100, (S.left / S.duration) * 100)) : 0;
-    fill.style.width = pct + '%';
-    setClass(panel, 'call', false); setClass(panel, 'twice', false);
+    setText(clock, String(sec));
+    setText(call, S.pauseLeft === null ? 'Paused' : 'Paused ' + fmtTime(Math.max(0, pEnds - Date.now())));
+    call.hidden = false;
+    setClass(panel, 'call', false); setClass(panel, 'twice', false); setClass(panel, 'beat', false);
     return;
   }
-  const remain = Math.max(0, ends - Date.now());
-  const dur = S.duration || (S.lead === null ? 20000 : 10000);
-  const sec = Math.ceil(remain / 1000);
   const once = dur > 5000 && remain <= 5000, twice = dur > 3000 && remain <= 3000;
-  setText(clock, twice ? 'Going twice · ' + sec + 's' : once ? 'Going once · ' + sec + 's' : sec + 's');
-  setClass(panel, 'call', once && !twice); setClass(panel, 'twice', twice);
-  fill.style.width = Math.max(0, Math.min(100, (remain / dur) * 100)) + '%';
+  setText(clock, String(sec));
+  setText(call, twice ? 'Going twice!' : once ? 'Going once!' : '');
+  call.hidden = !(once || twice);
+  setClass(panel, 'call', once && !twice); setClass(panel, 'twice', twice); setClass(panel, 'beat', twice);
 }
 function tick() {
   if (!S) return;

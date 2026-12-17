@@ -97,8 +97,10 @@ function next() {
   A.cur = A.queue.shift(); A.price = A.cur.base; A.bids = 0; arm(NEW_MS); push();
 }
 function sell() {
-  if (A.lead === null) { A.unsold.push(A.cur); say('VPL', `${A.cur.name} unsold`); }
-  else {
+  if (A.lead === null) {
+    A.unsold.push(A.cur); say('VPL', `${A.cur.name} unsold`);
+    io.emit('unsold', { name: A.cur.name, base: A.cur.base });
+  } else {
     const tm = A.teams[A.lead];
     tm.squad.push({ ...A.cur, price: A.price });
     say('VPL', `SOLD! ${A.cur.name} to ${tm.name} for ₹${A.price}`);

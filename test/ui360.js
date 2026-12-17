@@ -174,7 +174,8 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     assert(facts.hidden === false && facts.dts.join('|') === 'Nickname|Experience|Previous performance|Skills', 'detailed fields shown: ' + JSON.stringify(facts));
     assert(facts.dds.join('|') === 'Champ|5 years club cricket|310 runs, 14 catches last season|Wicketkeeping, power hitting', 'detailed values shown: ' + JSON.stringify(facts.dds));
 
-    // --- one screen, no scroll, thumb-zone bid, both team stats
+    // --- one screen, no scroll, thumb-zone bid, both team stats (after the slide-in entrance settles)
+    await A.until("!$('playerCard').classList.contains('enter')", 'player card slide-in settles', 2000).catch(() => {});
     const layout = await A.evaluate(`(() => {
       const ids = ['pname','price','lead','clock','tPurse0','tPurse1','tMax0','tMax1','tSquad0','tSquad1','tNeed0','tNeed1','bidBtn','pauseBtn'];
       const r = {};
@@ -184,7 +185,7 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     for (const [id, r] of Object.entries(layout.rects)) {
       assert(!r.hidden, id + ' must be visible');
       assert(r.top >= -0.5 && r.bottom <= layout.vh + 0.5, `${id} must fit on screen (top ${r.top}, bottom ${r.bottom})`);
-      assert(r.left >= -0.5 && r.right <= layout.vw + 0.5, `${id} horizontal fit`);
+      assert(r.left >= -0.5 && r.right <= layout.vw + 0.5, id + ' horizontal fit ' + JSON.stringify(r) + ' vw=' + layout.vw);
     }
     assert(layout.docH <= 640 && layout.bodyH <= 640 && layout.scrollY === 0, 'page must not scroll: ' + JSON.stringify({ docH: layout.docH, bodyH: layout.bodyH }));
     assert(layout.liveScrollH <= layout.liveClientH + 1, 'live board must fit without scroll: ' + layout.liveScrollH + ' > ' + layout.liveClientH);
@@ -272,6 +273,7 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     const nextBid = Bsock.state.next;
     Bsock.s.emit('bid', nextBid);
     await A.until("$('viewLive').classList.contains('outbid') && $('lead').textContent.includes('Cap B')", 'outbid flash', 3000);
+    await A.until("$('price').textContent === '₹325' && !$('price').classList.contains('rolling')", 'price roll settles on the outbid', 1000);
     const outbid = await A.evaluate("({flash:$('viewLive').classList.contains('outbid'), vib:window.__vib, hint:$('bidHint').textContent, hintClass:$('bidHint').className, sheetHidden:$('sheet').hidden, activePane:document.querySelector('.pane.active') && document.querySelector('.pane.active').dataset.pane, draft:$('msg').value, disabled:$('bidBtn').disabled, price:$('price').textContent})");
     console.log('outbid state:', outbid);
     assert(outbid.flash === true && outbid.vib >= 1, 'outbid red flash + vibrate');

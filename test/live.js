@@ -17,7 +17,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 const CHROME = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => fs.existsSync(p));
 
 const TIMERS = STEP >= 4 && STEP < 6
-  ? { VPL_NEW_MS: '9000', VPL_BID_MS: '7500' }
+  ? { VPL_NEW_MS: '4200', VPL_BID_MS: '5600' }
   : { VPL_NEW_MS: '1800', VPL_BID_MS: '1200' };
 if (STEP >= 6 && STEP < 7) { TIMERS.VPL_NEW_MS = '1200'; TIMERS.VPL_BID_MS = '900'; }
 
@@ -176,15 +176,15 @@ async function startServer() {
       assert(waitLobby.title === "You're Captain 1" && waitLobby.text.includes('🦁 Thunder XI') && waitLobby.edit, tag + ' waiting lobby: ' + JSON.stringify(waitLobby));
       // spectator sees the waiting team and can open the picker too
       await V.until("$('lobbyTitle').textContent.includes('Thunder XI')", 'V sees waiting team');
-      B.s.emit('captain', { name: 'Tigers', color: '#ffc928', emoji: '🐯' });
+      B.s.emit('captain', { name: 'Tigers', color: '#a78bfa', emoji: '🐯' });
       await A.until("S.phase === 'live' && S.teams.length === 2 && $('viewLive').hidden === false && $('pname').textContent !== '—'", 'live');
       await V.until("S.phase === 'live' && $('viewLive').hidden === false && $('pname').textContent !== '—'", 'V live');
       await waitSock(B, s => s.phase === 'live' && s.cur);
       const idState = await A.evaluate("({teams:S.teams.map(t=>({name:t.name,color:t.color,emoji:t.emoji})), e0:$('tEmoji0').textContent, e1:$('tEmoji1').textContent, n0:$('tName0').textContent, n1:$('tName1').textContent, tc0:getComputedStyle($('team0')).getPropertyValue('--tc').trim(), tc1:getComputedStyle($('team1')).getPropertyValue('--tc').trim(), bl0:getComputedStyle($('team0')).borderLeftColor, bl1:getComputedStyle($('team1')).borderLeftColor})");
       assert(idState.teams[0].name === 'Thunder XI' && idState.teams[0].color === '#38bdf8' && idState.teams[0].emoji === '🦁', tag + ' team 0 identity: ' + JSON.stringify(idState.teams[0]));
-      assert(idState.teams[1].name === 'Tigers' && idState.teams[1].color === '#ffc928' && idState.teams[1].emoji === '🐯', tag + ' team 1 identity: ' + JSON.stringify(idState.teams[1]));
+      assert(idState.teams[1].name === 'Tigers' && idState.teams[1].color === '#a78bfa' && idState.teams[1].emoji === '🐯', tag + ' team 1 identity: ' + JSON.stringify(idState.teams[1]));
       assert(idState.n0 === 'Thunder XI' && idState.n1 === 'Tigers' && idState.e0 === '🦁' && idState.e1 === '🐯', tag + ' purse cards show name + emoji');
-      assert(idState.tc0 === '#38bdf8' && idState.tc1 === '#ffc928' && idState.bl0 === 'rgb(56, 189, 248)' && idState.bl1 === 'rgb(255, 201, 40)', tag + ' purse cards use team colours: ' + JSON.stringify(idState));
+      assert(idState.tc0 === '#38bdf8' && idState.tc1 === '#a78bfa' && idState.bl0 === 'rgb(56, 189, 248)' && idState.bl1 === 'rgb(167, 139, 250)', tag + ' purse cards use team colours: ' + JSON.stringify(idState));
       console.log('ok: identity picker sets team name, colour and emoji; purse cards use them');
 
       // shared layout check (after the slide-in entrance settles)
@@ -202,10 +202,10 @@ async function startServer() {
       B.s.emit('bid', B.state.next);
       await A.until("S.lead === 1 && $('lead').textContent === 'Tigers leads'", 'B leads');
       const sweep = await A.evaluate("({cls:$('pricePanel').className, anim:getComputedStyle($('pricePanel'),'::before').animationName, leadVar:getComputedStyle($('pricePanel')).getPropertyValue('--lead').trim()})");
-      assert(sweep.cls.includes('sweep') && sweep.anim === 'sweepBg' && sweep.leadVar.includes('#ffc928'), tag + ' leader colour sweeps the price card: ' + JSON.stringify(sweep));
+      assert(sweep.cls.includes('sweep') && sweep.anim === 'sweepBg' && sweep.leadVar.includes('#a78bfa'), tag + ' leader colour sweeps the price card: ' + JSON.stringify(sweep));
       await sleep(220);
       const lead = await A.evaluate("({color:getComputedStyle($('lead')).color, t1:getComputedStyle($('team1')).borderTopColor, t0:getComputedStyle($('team0')).borderTopColor, cls1:$('team1').className, cls0:$('team0').className})");
-      assert(lead.color === 'rgb(255, 201, 40)' && lead.t1 === 'rgb(255, 201, 40)' && lead.cls1.includes('oppLead') && !lead.cls0.includes('lead'), tag + ' leader uses team colour: ' + JSON.stringify(lead));
+      assert(lead.color === 'rgb(167, 139, 250)' && lead.t1 === 'rgb(167, 139, 250)' && lead.cls1.includes('oppLead') && !lead.cls0.includes('lead'), tag + ' leader uses team colour: ' + JSON.stringify(lead));
 
       if (STEP >= 3) {
         // ---- Step 3: price roll, paddle press, colour sweep, BID WAR after 4 bids
@@ -244,14 +244,57 @@ async function startServer() {
         console.log('ok: price rolls up, paddle press works, leader colour sweeps, BID WAR at 4 bids (captain + spectator)');
       }
 
+      if (STEP >= 4) {
+        // ---- Step 4: ring countdown, Going once/twice, heartbeat, hammer + confetti, UNSOLD
+        await A.until("$('ringArc') && $('ringArc').tagName.toLowerCase() === 'circle' && $('clock').closest('.ringWrap') !== null", 'SVG ring timer');
+        await A.until("!$('call').hidden && $('call').textContent.includes('Going once') && $('pricePanel').classList.contains('call')", 'Going once', 4500);
+        await sleep(280);
+        const c1 = await A.evaluate(`(() => {
+          const arc = $('ringArc'), cs = getComputedStyle(arc), wr = $('ringWrap').getBoundingClientRect(), ck = $('clock').getBoundingClientRect(), cl = getComputedStyle($('call'));
+          return { panelCls: $('pricePanel').className, call: $('call').textContent, clock: $('clock').textContent, dash: cs.strokeDasharray, offset: parseFloat(cs.strokeDashoffset), stroke: cs.stroke, arcAnim: cs.animationName, callColor: cl.color, callOp: cl.opacity, ringW: wr.width, clockInRing: ck.left >= wr.left - 1 && ck.right <= wr.right + 1 && ck.top >= wr.top - 1 && ck.bottom <= wr.bottom + 1, clockSize: parseFloat(getComputedStyle($('clock')).fontSize), beat: $('pricePanel').classList.contains('beat'), wrapAnim: getComputedStyle($('ringWrap')).animationName };
+        })()`);
+        console.log('countdown once:', JSON.stringify(c1));
+        assert(c1.call === 'Going once!' && /^\d+$/.test(c1.clock) && parseFloat(c1.clock) <= 5 && parseFloat(c1.clock) >= 1, tag + ' Going once + seconds in ring: ' + JSON.stringify(c1));
+        assert(c1.clockInRing && c1.clockSize >= 14 && c1.ringW >= 48, tag + ' clock sits inside ring: ' + JSON.stringify(c1));
+        assert(parseFloat(c1.dash) > 0 && c1.offset > 0 && c1.offset < 100 && c1.stroke === 'rgb(255, 159, 26)', tag + ' ring arc depletes and turns orange on Going once: ' + JSON.stringify(c1));
+        await A.until("!$('call').hidden && $('call').textContent.includes('Going twice') && $('pricePanel').classList.contains('beat')", 'Going twice + heartbeat', 3800);
+        await sleep(260);
+        const c2 = await A.evaluate("({call:$('call').textContent, clock:$('clock').textContent, offset:parseFloat(getComputedStyle($('ringArc')).strokeDashoffset), stroke:getComputedStyle($('ringArc')).stroke, wrapAnim:getComputedStyle($('ringWrap')).animationName, wrapDur:getComputedStyle($('ringWrap')).animationDuration, cls:$('pricePanel').className, callColor:getComputedStyle($('call')).color, clockAnim:getComputedStyle($('clock')).color})");
+        console.log('countdown twice:', JSON.stringify(c2));
+        assert(c2.call === 'Going twice!' && c2.cls.includes('beat') && c2.cls.includes('twice') && c2.wrapAnim === 'heartbeat' && c2.wrapDur !== '0s', tag + ' Going twice + heartbeat pulse in last 3s: ' + JSON.stringify(c2));
+        assert(c2.offset > c1.offset + 5 && c2.stroke === 'rgb(255, 92, 92)' && c2.callColor === 'rgb(255, 143, 143)' && c2.clockAnim === 'rgb(255, 154, 154)', tag + ' ring keeps depleting and turns red: ' + JSON.stringify(c2));
+        await A.until("!$('soldFx').hidden", 'SOLD after countdown', 4000);
+        await sleep(340);
+        const fx = await A.evaluate(`(() => {
+          const soldFx = $('soldFx'), stamp = soldFx.querySelector('.stamp'), ham = soldFx.querySelector('.hammer'), cv = $('confetti');
+          let teamPx = 0, anyPx = 0, err = '';
+          try {
+            const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+            for (let i = 0; i < d.length; i += 4) {
+              if (d[i + 3] > 20) { anyPx++; if (d[i] > 140 && d[i] < 195 && d[i + 1] > 110 && d[i + 1] < 165 && d[i + 2] > 225) teamPx++; }
+            }
+          } catch (e) { err = String(e); }
+          return { stampAnim: getComputedStyle(stamp).animationName, hamAnim: getComputedStyle(ham).animationName, hamOpacity: parseFloat(getComputedStyle(ham).opacity), hamSize: parseFloat(getComputedStyle(ham).fontSize), cvW: cv.width, cvH: cv.height, anyPx, teamPx, err, tc: getComputedStyle(soldFx).getPropertyValue('--tc').trim() };
+        })()`);
+        console.log('sold fx:', JSON.stringify(fx));
+        assert(fx.stampAnim === 'stampIn' && fx.hamAnim === 'hammerStrike' && fx.hamOpacity > 0.1 && fx.hamSize >= 30, tag + ' hammer strike into SOLD keeps stampIn: ' + JSON.stringify(fx));
+        assert(fx.cvW === vw && fx.cvH === vh && fx.anyPx > 200 && fx.teamPx > 50 && fx.err === '', tag + ' team-colour confetti fires on SOLD: ' + JSON.stringify(fx));
+        await A.shot(tag + '-sold-hammer.png');
+        // reduced motion: hammer/confetti collapse
+        await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+        const rmFx = await A.evaluate("new Promise(res => { $('unsoldFx').classList.add('show'); const d = getComputedStyle($('unsoldFx').querySelector('.stamp')).animationDuration; const f = getComputedStyle($('soldFx').querySelector('.hammer')).animationDuration; $('unsoldFx').classList.remove('show'); res({ d, f }); })");
+        assert(parseFloat(rmFx.d) < 0.01 && parseFloat(rmFx.f) < 0.01, tag + ' reduced motion collapses overlays: ' + JSON.stringify(rmFx));
+        await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+      }
+
       // sale uses team colour + emoji on SOLD screen
       if (STEP >= 1) {
-        await A.until("!$('soldFx').hidden", 'SOLD overlay', 5000);
+        await A.until("!$('soldFx').hidden", 'SOLD overlay', STEP >= 4 ? 9000 : 5000);
         const sold = await A.evaluate("({meta:$('soldMeta').textContent, tc:getComputedStyle($('soldFx')).getPropertyValue('--tc').trim(), name:$('soldName').textContent})");
-        assert(sold.tc === '#ffc928' && sold.meta.includes('🐯') && sold.meta.includes('Tigers') && sold.meta.includes('₹'), tag + ' SOLD uses team colour + emoji: ' + JSON.stringify(sold));
+        assert(sold.tc === '#a78bfa' && sold.meta.includes('🐯') && sold.meta.includes('Tigers') && sold.meta.includes('₹'), tag + ' SOLD uses team colour + emoji: ' + JSON.stringify(sold));
         await A.shot(tag + '-sold-identity.png');
         const squads = await A.evaluate("({badges:[...document.querySelectorAll('#teams .teamBadge')].map(x=>x.textContent), boxes:[...document.querySelectorAll('#teams .box')].map(x=>x.style.getPropertyValue('--tc')), text:$('teams').textContent})");
-        assert(squads.boxes.join('|') === '#38bdf8|#ffc928' && squads.badges.join('|') === '🦁|🐯' && squads.text.includes('Thunder XI') && squads.text.includes('Tigers'), tag + ' squads use identity: ' + JSON.stringify(squads));
+        assert(squads.boxes.join('|') === '#38bdf8|#a78bfa' && squads.badges.join('|') === '🦁|🐯' && squads.text.includes('Thunder XI') && squads.text.includes('Tigers'), tag + ' squads use identity: ' + JSON.stringify(squads));
         console.log('ok: leader status, SOLD screen and squads use team colours and emoji');
         const soldName = await A.evaluate("$('soldName').textContent");
         // slide-in entrance on the next player
@@ -264,7 +307,7 @@ async function startServer() {
 
       if (STEP >= 2) {
         // wait for Rashid Khan: base 900 STAR + Foreign + SPIN
-        await A.until("S.phase === 'live' && S.cur && S.cur.name === 'Rashid Khan'", 'STAR foreign player', 20000);
+        await A.until("S.phase === 'live' && S.cur && S.cur.name === 'Rashid Khan'", 'STAR foreign player', 30000);
         await sleep(90);
         const star = await A.evaluate(`(() => {
           const card = $('playerCard'), cs = getComputedStyle(card), av = $('avatar'), rm = document.querySelector('.badge.role'), fb = document.querySelector('.badge.foreign');
@@ -275,6 +318,7 @@ async function startServer() {
         assert(star.avatar === 'RK' && star.avSize >= 44, tag + ' large initials avatar RK: ' + star.avatar + ' ' + star.avSize);
         assert(star.order.some(x => x.includes('🌀') && x.includes('SPIN')) && star.roleBorder === 'rgb(192, 132, 252)', tag + ' role icon + colour: ' + JSON.stringify(star.order) + ' ' + star.roleBorder);
         assert(star.order.some(x => x.includes('Foreign')) && star.order.some(x => x.includes('Base ₹900')) && star.order.some(x => x.includes('STAR')), tag + ' Foreign + Base + STAR badges: ' + JSON.stringify(star.order));
+        await A.until("$('unsoldFx').hidden", 'UNSOLD overlay clears for clean card shot', 2600).catch(() => {});
         await A.shot(tag + '-player-star.png');
         // non-foreign non-star player has no star border
         await A.until("S.phase === 'live' && S.cur && S.cur.base < 800", 'next card', 12000).catch(() => {});
@@ -291,6 +335,24 @@ async function startServer() {
         await A.evaluate("$('playerCard').classList.remove('enter'); true");
         await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
         console.log('ok: STAR gold border, role colour + icon, Foreign badge, slide-in and reduced motion');
+      }
+      if (STEP >= 4) {
+        // UNSOLD overlay: grey, named, base price, auto-clears
+        await A.until("!$('unsoldFx').hidden && $('unsoldName').textContent.length > 0 && S.unsold.length > 0 && $('unsoldName').textContent === S.unsold[S.unsold.length - 1].name && $('soldFx').hidden", 'grey UNSOLD overlay', 9000);
+        const un = await A.evaluate(`(() => {
+          const fx = $('unsoldFx'), st = fx.querySelector('.stamp'), cs = getComputedStyle(st), soldFx = $('soldFx');
+          const last = S.unsold[S.unsold.length - 1];
+          return { text: st.textContent, name: $('unsoldName').textContent, meta: $('unsoldMeta').textContent, color: cs.color, border: cs.borderTopColor, font: parseFloat(cs.fontSize), anim: cs.animationName, bg: getComputedStyle(fx).backgroundColor, soldHidden: soldFx.hidden, last: last && last.name, base: last && last.base, pe: getComputedStyle(fx).pointerEvents, cvW: $('confetti').width || 0 };
+        })()`);
+        console.log('unsold overlay:', JSON.stringify(un));
+        assert(un.text === 'UNSOLD' && un.name === un.last && un.meta.includes('₹') && un.meta.includes(un.base.toLocaleString('en-IN')), tag + ' UNSOLD shows the player + base: ' + JSON.stringify(un));
+        assert(un.color === 'rgb(170, 184, 178)' && un.border === 'rgb(120, 135, 129)' && un.anim === 'stampIn' && un.soldHidden && un.pe === 'none', tag + ' UNSOLD is grey, animated and non-blocking: ' + JSON.stringify(un));
+        await A.shot(tag + '-unsold-grey.png');
+        await V.until("$('unsoldFx').hidden", 'UNSOLD clears for spectator', 3500);
+        const unPx = await A.evaluate("$('confetti').getContext('2d').getImageData(0,0,Math.max(1,$('confetti').width),Math.max(1,$('confetti').height)).data.some((v,i)=>i%4===3&&v>0)");
+        assert(unPx === false, tag + ' no confetti left on UNSOLD');
+        assert(await A.evaluate("$('soldFx').hidden"), tag + ' SOLD overlay hidden when UNSOLD shows');
+        console.log('ok: unsold player gets grey UNSOLD stamp with base price, no confetti; cleared after');
       }
       if (STEP < 2) { await A.shot(tag + '-live-step1.png'); await V.shot(tag + '-live-spectator-step1.png'); }
     } finally {
