@@ -30,7 +30,7 @@ button.small{padding:7px 10px;font-size:14px}button.danger{background:#d9534f;co
       <label for="name">Name</label>
       <input id="name" type="text" maxlength="40" required>
       <label for="role">Role</label>
-      <select id="role"><option>BAT</option><option>WK</option><option>FAST</option><option>SPIN</option><option>AR</option></select>
+      <select id="role"><option>BAT</option><option>WK</option><option>WK-BAT</option><option>FAST</option><option>SPIN</option><option>AR</option></select>
       <label for="base">Base price (₹)</label>
       <input id="base" type="number" min="100" max="100000" step="1" required>
       <label class="check"><input id="foreign" type="checkbox"> Foreign player</label>
@@ -93,7 +93,7 @@ async function loadPlayers() {
 function render() {
   $('count').textContent = players.length + ' players';
   $('players').innerHTML = players.map((p, i) =>
-    `<div class="row"><div><b>${esc(p.name)}</b>${p.nickname ? ` <span class="meta">“${esc(p.nickname)}”</span>` : ''}<div class="meta">${esc(p.role)} · ${p.foreign ? 'Foreign' : 'Local'} · Base ₹${p.base}</div></div>
+    `<div class="row"><div><b>${esc(p.name)}</b>${p.nickname ? ` <span class="meta">“${esc(p.nickname)}”</span>` : ''}<div class="meta">${esc(String(p.role).replace(/-/g, ' · '))} · ${p.foreign ? 'Foreign' : 'Local'} · Base ₹${p.base}</div></div>
     <div class="acts"><button type="button" class="small" onclick="startEdit(${i})">Edit</button><button type="button" class="small danger" onclick="delPlayer(${i})">Remove</button></div></div>`
   ).join('') || '<p class="meta">No players yet — add one above.</p>';
 }

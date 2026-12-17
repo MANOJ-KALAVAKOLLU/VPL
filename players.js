@@ -1,7 +1,9 @@
-// name, role (BAT, WK, FAST, SPIN, AR), foreign (0/1), base price. Friend roles are placeholders: edit them.
-const list = `muniroa,WK,0,300;Dhananna,BAT,0,200;Mahesh,AR,0,400;Manoj,BAT,0,200;sai,FAST,0,200;Chandu,BAT,0,200;Sudhakar,SPIN,0,200;Madhu,FAST,0,200;sivakoti,AR,0,300;Karthik,BAT,0,200;muniraja,AR,0,400;Ramesh,SPIN,0,200;Mohan,AR,0,300;Vinay,FAST,0,100
-Virat Kohli,BAT,0,1000;Rohit Sharma,BAT,0,1000;Jasprit Bumrah,FAST,0,1000;MS Dhoni,WK,0,800;Hardik Pandya,AR,0,800;Ravindra Jadeja,AR,0,700;Shubman Gill,BAT,0,700;Suryakumar Yadav,BAT,0,800;Rishabh Pant,WK,0,700;KL Rahul,WK,0,600;Mohammed Siraj,FAST,0,500;Kuldeep Yadav,SPIN,0,500;Yuzvendra Chahal,SPIN,0,400;Arshdeep Singh,FAST,0,400
-Travis Head,BAT,1,800;Jos Buttler,WK,1,800;Heinrich Klaasen,WK,1,700;Rashid Khan,SPIN,1,900;Sunil Narine,SPIN,1,700;Pat Cummins,FAST,1,800;Mitchell Starc,FAST,1,800;Trent Boult,FAST,1,600;Glenn Maxwell,AR,1,500;Andre Russell,AR,1,600;Nicholas Pooran,WK,1,700;David Miller,BAT,1,400`;
+// name, role (BAT, WK-BAT, FAST, SPIN, AR), foreign (0/1), base price
+const list = `VINOD V,FAST,0,200;MAHESH K,AR,0,500;MANOJ K,WK-BAT,0,300;VAMSI K,BAT,0,200;DHANANNA K,BAT,0,200;SAI K,BAT,0,200;SASI M,SPIN,1,200;CHANDU V,FAST,0,200
+UDAY V,BAT,0,200;SAI V,BAT,0,200;PRAKASH V,BAT,0,200;SIVA KUMAR V,AR,0,400;VASANTHAM D,BAT,1,200;SUDHAKAR BRAVO,AR,0,400;DINESH TUPAKI,FAST,0,200;GANGADU N,BAT,0,200
+SAI MUKU,AR,1,400;MADHU K,WK-BAT,0,300;SAI BANG,BAT,0,200;SIVAKOTI A,FAST,0,200;KARTHIK A,AR,0,400;VINAY V,SPIN,0,200;CHERRY T,SPIN,1,200;MUNIRAO,WK-BAT,0,400
+VENKY V,FAST,0,200;RAMESH V,SPIN,0,200;MUNIRAJA V,AR,0,500;MOHAN,AR,0,500;GOPI A,WK-BAT,1,300;NANI A,BAT,1,200;KIRAN A,BAT,1,200;SREENU M,FAST,1,200
+VIRAT KOHLI,BAT,0,1000;ROHIT SHARMA,BAT,0,900;MS DHONI,WK-BAT,0,900;JASPRIT BUMRAH,FAST,0,1000;HARDIK PANDYA,AR,0,800;TRAVIS HEAD,BAT,1,800;HEINRICH KLAASEN,WK-BAT,1,800;RASHID KHAN,SPIN,1,900`;
 module.exports = list.split(/[;\n]/).map((r, i) => {
   const [name, role, foreign, base] = r.split(',');
   return { id: i, name, role, foreign: +foreign, base: +base };

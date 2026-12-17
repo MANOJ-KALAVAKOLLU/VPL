@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>VPL — Live Auction</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>VPL — Live Auction</title>
 <meta name="description" content="Vellampalli Premier League — live two-captain cricket auction">
 <meta name="theme-color" content="#0f3d2e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -26,8 +26,8 @@ input{font:inherit;color:var(--text)}
 .joinCard input{width:100%;height:52px;padding:0 14px;border-radius:12px;border:1px solid #4a7c66;background:#0b241b;color:#fff;font-size:16px;outline:none}
 .joinCard input:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,201,40,.25)}
 .primaryBtn{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--gold);color:#10241c;font-size:18px;font-weight:800;margin-top:10px}
-#app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top)}
-.topbar{flex:none;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 calc(12px + env(safe-area-inset-left));border-bottom:1px solid #14382a;background:var(--bg)}
+#app{position:fixed;inset:0;height:var(--vvh,100dvh);transform:translateY(var(--vvtop,0px));display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top)}
+.topbar{flex:none;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 calc(4px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));border-bottom:1px solid #14382a;background:var(--bg)}
 .brandWrap{display:flex;align-items:baseline;gap:8px;min-width:0}
 .brand{font-size:17px;font-weight:900;letter-spacing:1.2px;color:var(--gold)}
 .roundInfo{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -109,8 +109,11 @@ input{font:inherit;color:var(--text)}
 #viewLive .liveBottom{justify-content:flex-start}
 .midArea{flex:1;min-height:0;display:flex;align-items:stretch;gap:6px;position:relative}
 .midCol{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:5px}
-.reactBar{flex:none;display:flex;gap:4px;height:40px}
-.reactBtn{flex:1;min-width:0;height:40px;min-height:40px;border-radius:10px;border:1px solid #245943;background:#0b241b;font-size:19px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;transition:transform .08s,opacity .15s,background .15s}
+/* The buzz ticker shares its row with the captain's Pause/Resume controls so the five reaction
+   buttons above keep the full width (5 x 48px targets even on a 320px-wide screen). */
+.feedRow{flex:1;min-height:0;display:flex;gap:6px;align-items:stretch}
+.reactBar{flex:none;display:flex;gap:4px;height:48px}
+.reactBtn{flex:1;min-width:0;height:48px;min-height:48px;border-radius:10px;border:1px solid #245943;background:#0b241b;font-size:20px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;transition:transform .08s,opacity .15s,background .15s}
 .reactBtn:active{transform:scale(.9);background:#164234}
 .reactBtn.tap{animation:reactTap .32s ease-out}
 .reactBtn.cool{opacity:.45}
@@ -134,29 +137,39 @@ input{font:inherit;color:var(--text)}
 .pauseConfirm{position:absolute;right:0;top:0;z-index:5;display:flex;align-items:center;gap:5px;padding:3px 4px 3px 9px;border-radius:12px;background:#0a2118;border:1px solid var(--gold);box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
 .pauseConfirm>span{font-size:12px;font-weight:800;color:var(--gold);padding-left:2px}
 .pauseConfirm .outlineBtn{min-height:48px;padding:0 12px}
-.lobbyCard,.doneCard{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 16px;gap:8px;overflow:hidden}
+.lobbyCard,.doneCard{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px 12px;gap:8px;overflow:hidden}
+.awards{width:100%;max-width:300px;display:flex;flex-direction:column;gap:5px}
+.award{--tc:#ffc928;display:flex;align-items:center;gap:7px;padding:5px 9px;border-radius:10px;background:linear-gradient(90deg,rgba(255,201,40,.1),#0b241b);border:1px solid #245943;border-left:3px solid var(--tc);text-align:left;min-height:36px}
+.award .awIco{font-size:18px;line-height:1;flex:none}
+.award .awBody{flex:1;min-width:0;display:flex;flex-direction:column}
+.award .awLabel{font-size:9px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:#8fb8a6;line-height:1.15}
+.award .awMain{font-size:12.5px;font-weight:800;color:#fff;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.award .awMain i{font-style:normal;font-weight:700;color:#ffd75e}
+.doneBtns{width:100%;max-width:300px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.doneBtns .primaryBtn,.doneBtns .outlineBtn{width:100%;min-height:48px;margin-top:0}
+.doneBtns .outlineBtn.gold{border-color:var(--gold);color:var(--gold)}
 .lobbyMark,.doneMark{font-size:42px;line-height:1}
 .lobbyCard h2,.doneCard h2{font-size:24px;margin:0;color:#fff;line-height:1.1}
 .lobbyCard p,.doneCard p{margin:0;font-size:14px;line-height:1.35;color:var(--muted);max-width:300px}
 .lobbyActions{width:100%;max-width:300px;margin-top:4px;display:flex;flex-direction:column;gap:8px;align-items:center}
 .lobbyActions .outlineBtn{width:100%}
 .lobbyCard.identifying .lobbyMark,.lobbyCard.identifying>p{display:none}
-.lobbyCard.identifying h2{font-size:20px}
-.idForm{width:100%;max-width:310px;display:flex;flex-direction:column;gap:7px;text-align:left}
-.idPreview{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border-radius:12px;background:linear-gradient(135deg,var(--tint,rgba(46,224,139,.2)),#0b241b);border:1px solid var(--tc,var(--gold));font-size:16px;font-weight:900;color:#fff;padding:4px 10px}
+.lobbyCard.identifying h2{font-size:19px}
+.idForm{width:100%;max-width:320px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.idPreview{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;border-radius:12px;background:linear-gradient(135deg,var(--tint,rgba(46,224,139,.2)),#0b241b);border:1px solid var(--tc,var(--gold));font-size:16px;font-weight:900;color:#fff;padding:3px 10px}
 .idPreview .idPrevEmoji{font-size:20px;line-height:1}
-.idLabel{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#8fb8a6}
-.teamInput{width:100%;height:44px;padding:0 11px;border-radius:10px;border:1px solid #4a7c66;background:#0b241b;color:#fff;font-size:16px;font-weight:700;outline:none}
+.idLabel{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#8fb8a6;margin-bottom:3px}
+.teamInput{width:100%;height:48px;min-height:48px;padding:0 11px;border-radius:10px;border:1px solid #4a7c66;background:#0b241b;color:#fff;font-size:16px;font-weight:700;outline:none}
 .teamInput:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,201,40,.25)}
-.idRow{display:flex;align-items:center;gap:8px;min-height:38px}
-.idRow .idLabel{flex:none;width:44px}
-.colorPick{display:flex;gap:3px;flex:1;min-width:0;justify-content:space-between}
-.swatch{flex:1;min-width:0;max-width:30px;height:26px;min-height:26px;border-radius:50%;border:2px solid transparent;padding:0;box-shadow:inset 0 0 0 2px #07150f}
+.idPicks{display:flex;flex-direction:column;gap:6px}
+.colorPick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.swatch{width:100%;height:48px;min-height:48px;border-radius:12px;border:2px solid transparent;padding:0;box-shadow:inset 0 0 0 2px #07150f}
 .swatch[aria-pressed=true]{border-color:#fff;box-shadow:inset 0 0 0 2px #07150f,0 0 0 2px var(--gold)}
-.emojiPick{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;flex:1;min-width:0}
-.emojiBtn{height:34px;min-height:34px;border-radius:9px;border:1px solid #245943;background:#0b241b;font-size:18px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center}
+.emojiPick{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px}
+.emojiBtn{height:48px;min-height:48px;border-radius:10px;border:1px solid #245943;background:#0b241b;font-size:20px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center}
 .emojiBtn[aria-pressed=true]{border-color:var(--gold);background:#1a4636;box-shadow:0 0 0 1px var(--gold)}
-.ghostBtn{min-height:38px;border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:800;padding:0}
+.idBtns{display:flex;flex-direction:column;gap:4px}
+.ghostBtn{width:100%;min-height:48px;border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:800;padding:0}
 .idForm .primaryBtn{margin-top:0;min-height:48px}
 .pick{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
 .pickHead{flex:none;padding:2px 2px 0}
@@ -180,9 +193,9 @@ input{font:inherit;color:var(--text)}
 .logLine.react b{color:#ffe08a}
 .logEmpty{font-size:13px;color:var(--muted);padding:6px 0}
 .chatForm{display:flex;gap:6px;flex:none}
-.chatForm input{flex:1;min-width:0;height:44px;padding:0 12px;border-radius:10px;border:1px solid #3f715b;background:#0e3024;color:#fff;font-size:16px;outline:none}
+.chatForm input{flex:1;min-width:0;height:48px;padding:0 12px;border-radius:10px;border:1px solid #3f715b;background:#0e3024;color:#fff;font-size:16px;outline:none}
 .chatForm input:focus{border-color:var(--gold)}
-.sendBtn{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--gold);color:#10241c;font-size:13px;font-weight:800}
+.sendBtn{height:48px;min-height:48px;padding:0 16px;border:0;border-radius:10px;background:var(--gold);color:#10241c;font-size:13px;font-weight:800}
 .box{--tc:#2ee08b;--tint:rgba(46,224,139,.14);background:linear-gradient(135deg,var(--tint),var(--card) 60%);border:1px solid var(--line);border-left:3px solid var(--tc);border-radius:10px;padding:8px 10px;margin-bottom:8px}
 .box:last-child{margin-bottom:0}
 .squadHead{display:flex;align-items:center;gap:6px;font-size:14px;color:#fff}
@@ -199,12 +212,12 @@ input{font:inherit;color:var(--text)}
 .unsoldRow span{font-size:11px;color:var(--muted);white-space:nowrap}
 .muted{color:var(--muted);font-size:13px}
 .dock{background:#0a2118;border-top:1px solid var(--line)}
-.tabs{display:flex;height:48px}
+.tabs{display:flex;height:48px;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 .tab{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;background:transparent;border:0;border-bottom:2px solid transparent;color:var(--muted);font-size:12.5px;font-weight:800}
 .tab[aria-selected=true]{color:var(--gold);border-bottom-color:var(--gold)}
 .tabCount{font-size:9.5px;line-height:1.5;min-width:16px;padding:0 4px;border-radius:99px;background:#1a4636;color:#dceee5;text-align:center}
 .chatDot{width:7px;height:7px;border-radius:50%;background:var(--danger)}
-.bidArea{padding:0 10px calc(8px + env(safe-area-inset-bottom))}
+.bidArea{padding:0 calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
 .bidHint{height:18px;line-height:18px;font-size:11.5px;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
 .bidHint.good{color:var(--green)}
 .bidHint.bad{color:var(--red)}
@@ -251,7 +264,95 @@ input{font:inherit;color:var(--text)}
   .tName{font-size:12px}
   .tab{font-size:12px}
 }
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.floatReact{animation:none!important;top:16%;bottom:auto;opacity:1}}
+/* Short portrait phones (320x568, 320x610): tighten the live board so price, reactions, feed and Bid all fit. */
+@media (max-height:620px) and (orientation:portrait){
+  .stage{padding-top:4px;padding-bottom:2px}
+  .live{gap:4px}
+  .facts dd{-webkit-line-clamp:1}
+  .playerCard{padding:4px 8px 5px}
+  .avatar{width:46px;height:46px;font-size:18px;border-radius:13px}
+  .lobbyCard.identifying{padding:6px 12px}
+  .lobbyCard.identifying h2{display:none}
+  .doneCard{justify-content:flex-start;overflow-y:auto;gap:6px;padding-top:6px}
+  .doneMark{display:none}
+  .idForm{gap:4px}
+  .idPicks{gap:4px}
+  .colorPick{gap:4px}
+}
+@media (max-height:580px) and (orientation:portrait){
+  .teamCard{padding:3px 7px}
+  .purse{font-size:18px}
+  .teamTop{gap:3px}
+  .tEmoji{width:18px;height:18px;font-size:11px}
+  .squadRow{margin-top:0;font-size:10.5px}
+  .maxBid{font-size:10px}
+  .midCol{gap:4px}
+  .feed{padding:3px 8px 4px}
+  .feedHead{margin-bottom:1px}
+  .feedLine{font-size:11px;line-height:1.15}
+}
+/* Landscape / very short viewports: two-column live board so nothing hides under the dock or clips. */
+@media (max-height:480px){
+  .stage{padding:3px 8px 2px}
+  #viewLive{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"teams card" "price mid";column-gap:6px;row-gap:5px;align-items:stretch}
+  .teamsStrip{grid-area:teams;align-self:start;gap:4px}
+  #playerCard{grid-area:card;align-self:start}
+  #pricePanel{grid-area:price;align-self:start}
+  #midArea{grid-area:mid;min-height:0}
+  .facts{display:none}
+  .avatar{width:42px;height:42px;font-size:17px;border-radius:12px}
+  .pname{font-size:clamp(19px,6vh,24px)}
+  .playerCard{padding:4px 8px 5px}
+  .badges{margin-top:2px}
+  .teamCard{padding:3px 6px}
+  .purse{font-size:17px}
+  .maxBid{font-size:9.5px}
+  .tName{font-size:11.5px}
+  .squadRow{font-size:10px;margin-top:0}
+  .price{font-size:clamp(27px,8vh,38px)}
+  .pricePanel{padding:3px 6px 3px 8px;gap:0 6px}
+  .ringWrap,.ringSvg{width:44px;height:44px}
+  .clock{font-size:13.5px}
+  .lead{font-size:11.5px}
+  .call{font-size:10px}
+  .midCol{gap:4px}
+  .outlineBtn{padding:0 9px}
+  .bidBtn{height:52px;font-size:21px}
+  .bidHint{height:16px;line-height:16px;font-size:11px}
+  .bidArea{padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+  .sheet{height:min(42dvh,220px)}
+  .lobbyCard,.doneCard{padding:5px 12px;gap:5px;justify-content:flex-start;overflow-y:auto}
+  .lobbyMark,.doneMark{display:none}
+  .lobbyCard h2,.doneCard h2{font-size:19px}
+  .lobbyCard p,.doneCard p{font-size:12.5px;line-height:1.25}
+  .lobbyCard.identifying h2{display:none}
+  .idForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"name picks" "btns picks";gap:5px 10px;max-width:580px;align-items:start}
+  .idName{grid-area:name;min-width:0}
+  .idPicks{grid-area:picks;min-width:0}
+  .idBtns{grid-area:btns}
+  #idPreview{display:none}
+  .awards{gap:3px}
+  .award{min-height:30px;padding:3px 8px}
+  .award .awLabel{font-size:8.5px}
+  .award .awMain{font-size:12px}
+  .doneBtns{flex-direction:row;flex-wrap:wrap;max-width:560px}
+  .doneBtns .primaryBtn,.doneBtns .outlineBtn{flex:1 1 150px;width:auto}
+  .pickHead{padding-top:0}
+  .pickHead h2{font-size:17px}
+  .pickInfo{font-size:11.5px;margin-top:1px}
+}
+/* Chat while the on-screen keyboard is open (small visible height): keep price + timer on top, chat just below. */
+body.kbd .teamsStrip,body.kbd #playerCard,body.kbd #midArea{display:none}
+body.kbd #viewLive{display:flex;flex-direction:column;gap:4px}
+body.kbd #pricePanel{flex:none;border-radius:10px}
+body.kbd .price{font-size:28px}
+body.kbd .ringWrap,body.kbd .ringSvg{width:44px;height:44px}
+body.kbd .clock{font-size:14px}
+body.kbd .sheetGrip{height:6px}
+body.kbd #paneChat{gap:2px;padding-bottom:4px}
+body.kbd #paneChat .log{height:24px}
+body.kbd .bidHint{height:15px;line-height:15px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.floatReact{animation:none!important;top:16%;bottom:auto;opacity:1;transform:translateX(-50%)}}
 </style></head><body>
 <div id="join" class="join">
   <div class="joinCard">
@@ -282,12 +383,14 @@ input{font:inherit;color:var(--text)}
         <div id="lobbyActions" class="lobbyActions"></div>
         <form id="idForm" class="idForm" hidden>
           <div id="idPreview" class="idPreview"><span id="idPrevEmoji" class="idPrevEmoji">🦁</span><span id="idPrevName">Your team</span></div>
-          <label class="idLabel" for="teamName">Team name</label>
-          <input id="teamName" class="teamInput" maxlength="20" placeholder="e.g. Thunder XI" autocomplete="off">
-          <div class="idRow"><span class="idLabel">Colour</span><div id="colorPick" class="colorPick" role="group" aria-label="Team colour"></div></div>
-          <div class="idRow"><span class="idLabel">Emoji</span><div id="emojiPick" class="emojiPick" role="group" aria-label="Team emoji"></div></div>
-          <button id="idSubmit" class="primaryBtn" type="submit">Enter auction</button>
-          <button id="idCancel" class="ghostBtn" type="button">Back</button>
+          <div class="idName"><label class="idLabel" for="teamName">Team name</label>
+          <input id="teamName" class="teamInput" maxlength="20" placeholder="e.g. Thunder XI" autocomplete="off"></div>
+          <div class="idPicks">
+            <div class="idPickGroup"><span class="idLabel">Colour</span><div id="colorPick" class="colorPick" role="group" aria-label="Team colour"></div></div>
+            <div class="idPickGroup"><span class="idLabel">Emoji</span><div id="emojiPick" class="emojiPick" role="group" aria-label="Team emoji"></div></div>
+          </div>
+          <div class="idBtns"><button id="idSubmit" class="primaryBtn" type="submit">Enter auction</button>
+          <button id="idCancel" class="ghostBtn" type="button">Back</button></div>
         </form>
       </div>
     </section>
@@ -331,19 +434,21 @@ input{font:inherit;color:var(--text)}
             <button class="reactBtn" type="button" data-emoji="👏" aria-label="React clap">👏</button>
             <button class="reactBtn" type="button" data-emoji="🤡" aria-label="React clown">🤡</button>
           </div>
-          <button id="activityFeed" class="feed" type="button" aria-label="Live buzz — recent reactions, chat and sales; open Chat">
-            <span class="feedHead"><span>Live buzz</span><span class="feedOpen">Open ›</span></span>
-            <span id="feedLines" class="feedLines"></span>
-          </button>
-        </div>
-        <div id="liveControls" class="controls">
-          <button id="pauseBtn" class="outlineBtn" type="button" hidden>Pause</button>
-          <button id="resumeBtn" class="outlineBtn" type="button" hidden>Resume</button>
-          <button id="cancelBtn" class="outlineBtn danger" type="button" hidden>Cancel</button>
-          <div id="pauseConfirm" class="pauseConfirm" hidden>
-            <span>Pause?</span>
-            <button id="pauseYes" class="outlineBtn gold" type="button">Confirm</button>
-            <button id="pauseNo" class="outlineBtn" type="button">No</button>
+          <div class="feedRow">
+            <button id="activityFeed" class="feed" type="button" aria-label="Live buzz — recent reactions, chat and sales; open Chat">
+              <span class="feedHead"><span>Live buzz</span><span class="feedOpen">Open ›</span></span>
+              <span id="feedLines" class="feedLines"></span>
+            </button>
+            <div id="liveControls" class="controls">
+              <button id="pauseBtn" class="outlineBtn" type="button" hidden>Pause</button>
+              <button id="resumeBtn" class="outlineBtn" type="button" hidden>Resume</button>
+              <button id="cancelBtn" class="outlineBtn danger" type="button" hidden>Cancel</button>
+              <div id="pauseConfirm" class="pauseConfirm" hidden>
+                <span>Pause?</span>
+                <button id="pauseYes" class="outlineBtn gold" type="button">Confirm</button>
+                <button id="pauseNo" class="outlineBtn" type="button">No</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -358,8 +463,12 @@ input{font:inherit;color:var(--text)}
         <div class="doneMark">🏆</div>
         <h2>Auction complete</h2>
         <p id="doneText"></p>
-        <button class="primaryBtn" type="button" onclick="shareSummary()">Share full summary</button>
-        <button id="newAuctionBtn" class="outlineBtn" type="button" hidden>Start a new auction</button>
+        <div id="awards" class="awards" hidden></div>
+        <div class="doneBtns">
+          <button class="primaryBtn" type="button" onclick="shareSummary()">Share full summary</button>
+          <button id="sharePosterBtn" class="outlineBtn gold" type="button" onclick="sharePoster()">Share squad poster</button>
+          <button id="newAuctionBtn" class="outlineBtn" type="button" hidden>Start a new auction</button>
+        </div>
       </div>
     </section>
   </main>
@@ -406,10 +515,17 @@ const rgba = (hex, a) => {
 const teamColor = (t, i) => t && /^#[0-9a-f]{6}$/i.test(String(t.color)) ? t.color : ID_COLORS[(i || 0) % ID_COLORS.length];
 const teamEmoji = (t, i) => t && t.emoji ? t.emoji : ID_EMOJIS[(i || 0) % 2];
 const ROLE_META = {
-  BAT: { icon: '🏏', color: '#fb923c' }, WK: { icon: '🧤', color: '#38bdf8' }, FAST: { icon: '⚡', color: '#f87171' },
+  BAT: { icon: '🏏', color: '#fb923c' }, WK: { icon: '🧤', color: '#38bdf8' }, 'WK-BAT': { icon: '🧤', color: '#38bdf8' }, FAST: { icon: '⚡', color: '#f87171' },
   SPIN: { icon: '🌀', color: '#c084fc' }, AR: { icon: '🔄', color: '#34d399' }
 };
 const roleMeta = r => ROLE_META[r] || { icon: '🏏', color: '#fb923c' };
+const roleLabel = r => String(r == null ? '' : r).replace(/-/g, ' · ');
+// Display order: captains see their own purse card on the left, opponent on the right; spectators see joining order.
+const teamOrder = () => {
+  const n = S && S.teams ? S.teams.length : 0;
+  if (seat === 1 && n === 2) return [1, 0];
+  return Array.from({ length: n }, (_, i) => i);
+};
 function initials(name) {
   const w = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!w.length) return '?';
@@ -452,7 +568,7 @@ let token = localStorage.token || (localStorage.token = Math.random().toString(3
 let seat = -1, S = null, prevS = null, ends = 0, pEnds = 0, cancelEnds = 0, cancelReady = false;
 let pendingBid = false, pendingTimer = 0, everConnected = false, sheetOpen = null, chatUnread = 0, pauseConfirmOpen = false;
 let identity = loadIdentity(), idEditing = false;
-let lastCur = null, lastBadges = '', lastFacts = '', lastSquads = '', lastUnsold = '', lastPick = '', lastLobby = '';
+let lastCur = null, lastBadges = '', lastFacts = '', lastSquads = '', lastUnsold = '', lastPick = '', lastLobby = '', lastAwards = '';
 let outbidTimer = 0, soldTimer = 0, unsoldTimer = 0, iBid = false, feed = [], lastFeed = '';
 let ringPlayer = null, confettiRaf = 0, confettiTimer = 0, confettiCtx = null;
 
@@ -515,17 +631,53 @@ $('idForm').onsubmit = e => {
   renderLobby();
 };
 
+let connTimer = 0, droppedAt = 0, reconnecting = false, lastPhase = '';
 function setConn(ok) {
   const el = $('conn');
   setClass(el, 'off', !ok);
   setText(el, ok ? 'Live' : (everConnected ? 'Reconnecting…' : 'Connecting…'));
+  el.title = ok ? 'Connected' : 'Connection lost — trying to reconnect';
   if (S && S.phase === 'live') { renderLiveStatus(); renderDock(); }
 }
+// Screen Wake Lock: keep the phone awake only while an auction / pick phase is on screen.
+let wakeLock = null, wakeWanted = false;
+async function requestWake() {
+  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || wakeLock) return;
+  try {
+    const w = await navigator.wakeLock.request('screen');
+    wakeLock = w;
+    if (w && w.addEventListener) w.addEventListener('release', () => {
+      if (wakeLock === w) wakeLock = null;
+      if (wakeWanted && document.visibilityState === 'visible') requestWake();
+    });
+    if (!wakeWanted || document.visibilityState !== 'visible') releaseWake();
+  } catch (e) { wakeLock = null; }
+}
+function releaseWake() {
+  const w = wakeLock; wakeLock = null;
+  if (w) { try { const p = w.release(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+}
+function syncWake() {
+  wakeWanted = !!(S && (S.phase === 'live' || S.phase === 'pick') && document.visibilityState === 'visible');
+  if (wakeWanted) requestWake(); else releaseWake();
+}
+document.addEventListener('visibilitychange', syncWake);
 s.on('connect', () => {
-  everConnected = true; setConn(true);
+  const down = droppedAt ? Date.now() - droppedAt : 0;
+  everConnected = true; droppedAt = 0;
+  clearTimeout(connTimer); connTimer = 0;
+  if (down > 1200) reconnecting = true;
+  setConn(true);
   if (localStorage.nick) { $('nick').value = localStorage.nick; join(); }
 });
-s.on('disconnect', () => { setConn(false); pendingBid = false; clearTimeout(pendingTimer); if (S) renderAll(); });
+s.on('disconnect', () => {
+  droppedAt = Date.now(); reconnecting = true;
+  setConn(false); pendingBid = false; clearTimeout(pendingTimer);
+  // If the server stays down for a few seconds, say so plainly (restart) instead of a vague state.
+  clearTimeout(connTimer);
+  connTimer = setTimeout(() => { if (!s.connected) setText($('conn'), 'Server restarting…'); }, 3200);
+  if (S) renderAll();
+});
 s.on('connect_error', () => setConn(false));
 s.on('me', m => { seat = m.seat; if (S) renderAll(); });
 s.on('history', h => {
@@ -552,7 +704,10 @@ function floatReaction(r) {
   const el = document.createElement('div');
   el.className = 'floatReact';
   const col = /^#[0-9a-f]{6}$/i.test(String(r.color || '')) ? r.color : '#ffc928';
-  el.style.left = (10 + Math.random() * 78).toFixed(1) + '%';
+  // The reaction is centred on its anchor (translateX(-50%), from the animation or the reduced-motion rule),
+  // so the anchor stays inside 16-82%: even an 84px-wide reaction (scaled up while it floats) stays on a
+  // 320px-wide phone screen instead of hanging off the right edge.
+  el.style.left = (16 + Math.random() * 66).toFixed(1) + '%';
   el.style.setProperty('--dx', Math.round(Math.random() * 44 - 22) + 'px');
   el.style.setProperty('--rot', Math.round(Math.random() * 18 - 9) + 'deg');
   el.style.setProperty('--rc', col);
@@ -607,7 +762,13 @@ function appendLine(m, count) {
 function updateChatDot() { $('chatDot').hidden = !(chatUnread > 0); }
 
 s.on('state', x => {
-  prevS = S; S = x;
+  prevS = S; S = x; lastPhase = x.phase;
+  if (reconnecting) {
+    reconnecting = false;
+    if (prevS && prevS.phase !== 'lobby' && x.phase === 'lobby' && !x.teams.length) toast('Server restarted — the auction was reset to the lobby.');
+    else if (prevS && prevS.phase === x.phase && seat >= 0) toast('Reconnected — you are back in your seat.');
+    else if (prevS) toast('Reconnected.');
+  }
   pendingBid = false; clearTimeout(pendingTimer);
   ends = Date.now() + x.endsIn; pEnds = Date.now() + (x.pauseLeft || 0);
   if (x.phase === 'lobby' && !x.teams.length) seat = -1;
@@ -622,6 +783,7 @@ s.on('state', x => {
   if (prevS && x.phase === 'live' && prevS.phase === 'live' && prevS.cur && x.cur && prevS.cur.name === x.cur.name && prevS.lead === seat && x.lead !== seat && x.lead !== null) flashOutbid();
   if (x.phase !== 'live') closePauseConfirm();
   if (x.phase === 'lobby') closeSheet();
+  syncWake();
   renderAll();
 });
 function flashOutbid() {
@@ -763,7 +925,7 @@ function renderLive() {
     card.style.setProperty('--rc-tint', rgba(rm.color, .16));
     card.classList.toggle('star', p.base >= 800);
     const av = $('avatar'); av.textContent = initials(p.name); av.style.setProperty('--rc', rm.color);
-    $('badges').innerHTML = '<span class="badge role">' + rm.icon + ' ' + esc(p.role) + '</span>' +
+    $('badges').innerHTML = '<span class="badge role">' + rm.icon + ' ' + esc(roleLabel(p.role)) + '</span>' +
       (p.foreign ? '<span class="badge foreign">Foreign</span>' : '<span class="badge local">Local</span>') +
       '<span class="badge base">Base ' + fmt(p.base) + '</span>' +
       (p.base >= 800 ? '<span class="badge starBadge">★ STAR</span>' : '');
@@ -800,27 +962,31 @@ function renderLive() {
   $('war').hidden = !atWar;
   setText($('warBids'), String(S.bids || 0));
   panel.classList.toggle('war', atWar);
-  renderLiveStatus(); renderDock(); updateTimer();
+  renderLiveStatus(); updateTimer();
 }
 function renderTeams() {
-  S.teams.forEach((t, i) => {
-    const card = $('team' + i); if (!card) return;
-    const leading = S.lead === i && S.phase === 'live';
-    paintTeam(card, teamColor(t, i));
-    setClass(card, 'lead', leading && i === seat);
-    setClass(card, 'oppLead', leading && i !== seat);
-    setClass(card, 'me', i === seat);
+  const order = teamOrder();
+  for (let slot = 0; slot < 2; slot++) {
+    const card = $('team' + slot); if (!card) continue;
+    const ti = order[slot], t = ti == null ? null : S.teams[ti];
+    if (!t) { card.hidden = true; continue; }
+    card.hidden = false;
+    const leading = S.lead === ti && S.phase === 'live';
+    paintTeam(card, teamColor(t, ti));
+    setClass(card, 'lead', leading && ti === seat);
+    setClass(card, 'oppLead', leading && ti !== seat);
+    setClass(card, 'me', ti === seat);
     const count = t.squadCount == null ? t.squad.length : t.squadCount;
     const full = count >= 15;
-    setText($('tEmoji' + i), teamEmoji(t, i));
-    setText($('tName' + i), t.name);
-    $('tYou' + i).hidden = i !== seat;
-    $('tOff' + i).hidden = t.online;
-    setText($('tPurse' + i), fmt(t.budget));
-    setText($('tMax' + i), full ? '—' : 'Max ' + fmt(t.max));
-    setText($('tSquad' + i), full ? 'Squad full' : 'Squad ' + count + '/15');
-    setText($('tNeed' + i), full ? '15/15' : 'Need ' + (t.need == null ? Math.max(0, 12 - t.squad.length) : t.need));
-  });
+    setText($('tEmoji' + slot), teamEmoji(t, ti));
+    setText($('tName' + slot), t.name);
+    $('tYou' + slot).hidden = ti !== seat;
+    $('tOff' + slot).hidden = t.online;
+    setText($('tPurse' + slot), fmt(t.budget));
+    setText($('tMax' + slot), full ? '—' : 'Max ' + fmt(t.max));
+    setText($('tSquad' + slot), full ? 'Squad full' : 'Squad ' + count + '/15');
+    setText($('tNeed' + slot), full ? '15/15' : 'Need ' + (t.need == null ? Math.max(0, 12 - t.squad.length) : t.need));
+  }
 }
 function bidInfo() {
   const p = S && S.cur;
@@ -883,11 +1049,20 @@ function renderTabCounts() {
 function renderPick() {
   const t = S.teams[seat];
   const canPick = !!t && t.squad.length < 12;
-  setText($('pickInfo'), canPick ? 'You need ' + (12 - t.squad.length) + ' more player' + (12 - t.squad.length === 1 ? '' : 's') + ' — tap one at base price.' : seat < 0 ? 'Captains are filling their squads.' : 'Your squad is complete. Waiting for the other captain.');
-  const sig = JSON.stringify([S.unsold.map(x => [x.name, x.base, x.role]), seat, t && t.pickable]);
+  const pickable = t && S.pickTurn === seat && t.pickable ? t.pickable : [];
+  let info;
+  if (seat < 0) info = 'Captains are filling their squads.';
+  else if (!t) info = '';
+  else if (S.pickTurn != null && S.pickTurn !== seat) {
+    const opp = S.teams[S.pickTurn];
+    info = opp && !opp.online ? 'Opponent offline — waiting to reconnect or cancel.' : 'Waiting for ' + (opp ? opp.name : 'opponent') + ' to pick…';
+  } else if (!canPick || !pickable.length) info = t.squad.length >= 12 ? 'Your squad is complete. Waiting for the other captain.' : 'No more unsold players can be added to your squad.';
+  else info = 'You need ' + (12 - t.squad.length) + ' more player' + (12 - t.squad.length === 1 ? '' : 's') + ' — tap one at base price.';
+  setText($('pickInfo'), info);
+  const sig = JSON.stringify([S.unsold.map(x => [x.name, x.base, x.role, x.foreign]), seat, S.pickTurn, pickable]);
   if (sig !== lastPick) {
     lastPick = sig;
-    $('pickList').innerHTML = canPick ? S.unsold.map(x => '<button class="pickBtn" type="button" data-name="' + esc(x.name) + '" ' + (t.pickable.includes(x.name) ? '' : 'disabled') + '><b>' + esc(x.name) + '</b><span>' + esc(x.role) + ' · ' + fmt(x.base) + '</span></button>').join('') : '';
+    $('pickList').innerHTML = canPick && pickable.length ? S.unsold.map(x => '<button class="pickBtn" type="button" data-name="' + esc(x.name) + '" ' + (pickable.includes(x.name) ? '' : 'disabled') + '><b>' + esc(x.name) + '</b><span>' + esc(roleLabel(x.role)) + ' · ' + fmt(x.base) + '</span></button>').join('') : '';
   }
   $('pickCancel').hidden = !(seat >= 0 && cancelReady);
 }
@@ -895,14 +1070,27 @@ function renderDone() {
   const counts = S.teams.map(t => t.name + ' ' + t.squad.length).join(' · ');
   setText($('doneText'), counts + ' · ' + S.unsold.length + ' unsold');
   $('newAuctionBtn').hidden = seat < 0;
+  const aw = S.awards;
+  const rows = aw ? [
+    ['💰', 'Costliest buy', aw.costliest, a => esc(a.name) + ' <i>' + esc(a.emoji || '') + ' ' + esc(a.team) + ' · ' + fmt(a.price) + '</i>'],
+    ['💎', 'Best bargain', aw.bargain, a => esc(a.name) + ' <i>' + esc(a.emoji || '') + ' ' + esc(a.team) + ' · ' + fmt(a.price) + ' · base ' + fmt(a.base) + '</i>'],
+    ['⚔️', 'Longest bid war', aw.war, a => a.bids > 0 ? esc(a.name) + ' <i>' + esc(a.emoji || '') + ' ' + esc(a.team) + ' · ' + a.bids + ' bid' + (a.bids === 1 ? '' : 's') + '</i>' : '<i>No bid wars — base-price buys</i>']
+  ].map(([ico, label, a, txt]) => {
+    if (!a) return '';
+    const col = /^#[0-9a-f]{6}$/i.test(String(a.color || '')) ? a.color : '#ffc928';
+    return '<div class="award" style="--tc:' + col + '"><span class="awIco" aria-hidden="true">' + ico + '</span><span class="awBody"><span class="awLabel">' + label + '</span><span class="awMain">' + txt(a) + '</span></span></div>';
+  }).join('') : '';
+  if (rows !== lastAwards) { lastAwards = rows; $('awards').innerHTML = rows; $('awards').hidden = !rows; }
 }
 function renderSquads() {
-  const roles = ['BAT', 'WK', 'FAST', 'SPIN', 'AR'];
-  const html = S.teams.map((t, i) => {
+  if (S.phase === 'lobby') return;
+  const roles = ['BAT', 'WK', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
+  const html = teamOrder().map(i => {
+    const t = S.teams[i];
     const groups = roles.map(r => {
       const a = t.squad.filter(x => x.role === r);
       if (!a.length) return '';
-      return '<div class="roleGroup">' + r + ' (' + a.length + ')</div>' + a.map(x => '<div class="squadLine"><span>' + esc(x.name) + '</span><span>' + fmt(x.price) + '</span></div>').join('');
+      return '<div class="roleGroup">' + esc(roleLabel(r)) + ' (' + a.length + ')</div>' + a.map(x => '<div class="squadLine"><span>' + esc(x.name) + '</span><span>' + fmt(x.price) + '</span></div>').join('');
     }).join('');
     const col = teamColor(t, i);
     return '<div class="box" style="--tc:' + col + '"><div class="squadHead"><span class="teamBadge">' + esc(teamEmoji(t, i)) + '</span><b>' + esc(t.name) + '</b>' + (i === seat ? '<span class="tag">YOU</span>' : '') + '</div>' +
@@ -917,7 +1105,8 @@ function renderSquads() {
   }
 }
 function renderUnsold() {
-  const html = S.unsold.length ? S.unsold.map(x => '<div class="unsoldRow"><b>' + esc(x.name) + '</b><span>' + esc(x.role) + ' · ' + fmt(x.base) + '</span></div>').join('') : '<p class="muted">No unsold players yet.</p>';
+  if (S.phase === 'lobby') return;
+  const html = S.unsold.length ? S.unsold.map(x => '<div class="unsoldRow"><b>' + esc(x.name) + '</b><span>' + esc(roleLabel(x.role)) + ' · ' + fmt(x.base) + '</span></div>').join('') : '<p class="muted">No unsold players yet.</p>';
   if (html !== lastUnsold) {
     lastUnsold = html;
     const pane = $('paneUnsold'), st = pane.scrollTop;
@@ -970,11 +1159,14 @@ function placeBid() {
   if (b.disabled) return;
   const price = S.next;
   pendingBid = true; renderLiveStatus(); renderDock();
-  s.emit('bid', price, res => {
+  s.emit('bid', price, S.lot, res => {
     if (!res || !res.ok) {
       pendingBid = false; renderLiveStatus(); renderDock();
-      if (res && res.reason === 'stale') toast('Price changed — check the new bid.');
-      else if (res && res.reason === 'limit') toast('That bid is over your limit.');
+      const why = res && res.reason;
+      if (why === 'closed') toast(S && S.phase === 'live' ? 'Too late — bidding closed for this player.' : 'Bidding closed for this player.');
+      else if (why === 'stale') toast('Price changed — check the new bid.');
+      else if (why === 'limit') toast('That bid is over your limit.');
+      else if (why === 'paused') toast('Auction is paused.');
     }
   });
   clearTimeout(pendingTimer);
@@ -1007,7 +1199,16 @@ $('pickList').onclick = e => { const b = e.target.closest('button[data-name]'); 
 const tabs = [...document.querySelectorAll('.tab')];
 tabs.forEach(b => b.onclick = () => toggleSheet(b.dataset.pane));
 function toggleSheet(name) { if (sheetOpen === name) closeSheet(); else openSheet(name); }
+// When the on-screen keyboard shrinks the visible area while Chat is open, switch to the compact
+// "price + timer on top, chat below" layout so neither is hidden behind the keyboard.
+function syncKbd() {
+  const vv = window.visualViewport;
+  const visH = vv ? Math.round(vv.height) : window.innerHeight;
+  const on = sheetOpen === 'chat' && visH < 500;
+  if (document.body.classList.contains('kbd') !== on) document.body.classList.toggle('kbd', on);
+}
 function positionSheet() {
+  syncKbd();
   const sheet = $('sheet');
   if (!sheet || sheet.hidden) return;
   const dockTop = $('dockWrap').getBoundingClientRect().top;
@@ -1017,6 +1218,15 @@ function positionSheet() {
   const avail = Math.floor(dockTop - top);
   const cap = sheetOpen === 'chat' ? 126 : 340;
   sheet.style.height = Math.max(0, Math.min(avail, cap)) + 'px';
+}
+function syncViewport() {
+  const vv = window.visualViewport;
+  if (vv) {
+    document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+    document.documentElement.style.setProperty('--vvtop', Math.round(vv.offsetTop) + 'px');
+  }
+  syncKbd();
+  if (sheetOpen) positionSheet();
 }
 function openSheet(name) {
   sheetOpen = name;
@@ -1030,13 +1240,18 @@ function closeSheet() {
   sheetOpen = null; $('sheet').hidden = true;
   tabs.forEach(b => b.setAttribute('aria-selected', 'false'));
   document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  syncKbd();
 }
-addEventListener('resize', positionSheet);
+addEventListener('resize', syncViewport);
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', syncViewport);
+  visualViewport.addEventListener('scroll', syncViewport);
+}
 $('chatForm').onsubmit = e => {
   e.preventDefault();
   const v = $('msg').value.trim();
   if (!v) return;
-  s.emit('chat', v); $('msg').value = ''; $('msg').focus();
+  s.emit('chat', Array.from(v).slice(0, 200).join('')); $('msg').value = ''; $('msg').focus();
 };
 async function shareText(title, text) {
   if (navigator.share) { try { await navigator.share({ title, text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
@@ -1060,6 +1275,31 @@ async function shareTeam(i) {
   try { await ensureSummary(); await shareText('VPL — ' + tm.name, VPLSummary.teamText(tm)); }
   catch (e) { toast('Could not open the share sheet.'); }
 }
+async function posterBlob() {
+  await ensureSummary();
+  const cv = document.createElement('canvas');
+  VPLSummary.drawPoster(cv, S);
+  window.__posterCanvas = cv;
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  if (!blob) throw new Error('poster blob failed');
+  return blob;
+}
+async function sharePoster() {
+  if (!S) return;
+  try {
+    const blob = await posterBlob();
+    const file = new File([blob], 'vpl-squads.png', { type: 'image/png' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'VPL — final squads', text: 'VPL auction — final squads' }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'vpl-squads.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Poster saved — share it in your group!');
+  } catch (e) { toast('Could not build the poster.'); }
+}
 async function shareSummary() {
   if (!S) return;
   try { await ensureSummary(); await shareText('VPL auction summary', VPLSummary.fullText(S)); }
@@ -1076,6 +1316,7 @@ $('installBtn').onclick = installApp;
 function isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
 if (isStandalone()) $('installBtn').hidden = true;
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+syncViewport();
 setConn(s.connected);
 </script>
 </body></html>

@@ -1,10 +1,40 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
+const zlib = require('zlib');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 const store = require('./store');
 const app = express();
+// Serve the app shell / summary gzipped when the browser allows it (Node zlib only, no extra packages).
+const gzCache = new Map();
+function sendGzip(req, res, file, type) {
+  if (!String(req.headers['accept-encoding'] || '').includes('gzip')) return false;
+  try {
+    const stat = fs.statSync(file);
+    const key = file + ':' + stat.mtimeMs;
+    let buf = gzCache.get(key);
+    if (!buf) { buf = zlib.gzipSync(fs.readFileSync(file), { level: 9 }); gzCache.set(key, buf); }
+    res.setHeader('Content-Type', type);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Content-Length', buf.length);
+    if (req.method === 'HEAD') { res.end(); return true; }
+    res.end(buf); return true;
+  } catch (e) { return false; }
+}
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (req.path === '/' || req.path === '/index.html') {
+    if (sendGzip(req, res, path.join(__dirname, 'public', 'index.html'), 'text/html; charset=utf-8')) return;
+  }
+  if (req.path === '/summary.js') {
+    if (sendGzip(req, res, path.join(__dirname, 'public', 'summary.js'), 'application/javascript; charset=utf-8')) return;
+  }
+  next();
+});
 app.use(express.json({ limit: '16kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 const server = http.createServer(app);
@@ -24,14 +54,18 @@ const COLORS = ['#2ee08b', '#ff7070', '#38bdf8', '#ffc928', '#a78bfa', '#fb923c'
 const EMOJIS = ['🦁', '🐯', '🦈', '🐉', '🦅', '🔥', '⚡', '👑', '🚀', '🐺', '🦊', '🏏'];
 const REACTIONS = ['🔥', '😂', '😱', '👏', '🤡'];
 const REACT_GAP = 700, REACT_WINDOW = 4000, REACT_CAP = 4;
-const cleanName = (v, fallback) => { const n = String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, 20); return n || fallback; };
+const clip = (v, n) => Array.from(String(v == null ? '' : v)).slice(0, n).join('');
+const cleanName = (v, fallback) => { const n = clip(String(v == null ? '' : v).trim().replace(/\s+/g, ' '), 20).trim(); return n || fallback; };
+// Payloads keep the raw role (e.g. "WK-BAT"); every surface that shows it renders "WK · BAT" through its own
+// roleLabel — client cards/squads/unsold/pick in public/index.html, summary text + poster in public/summary.js,
+// and the admin player list in public/admin.html.
 const teamIdentity = (id, i, fallbackName) => {
   const x = id && typeof id === 'object' ? id : {};
   return { name: cleanName(x.name, fallbackName), color: COLORS.includes(x.color) ? x.color : COLORS[i % COLORS.length], emoji: EMOJIS.includes(x.emoji) ? x.emoji : EMOJIS[i % 2] };
 };
 const chat = [];
 let A, timer, dropTimer;
-const fresh = () => ({ phase: 'lobby', teams: [], queue: [], unsold: [], round: 1, cur: null, price: 0, lead: null, paused: null, left: 0, end: 0, pauseEnd: 0, duration: 0, bids: 0, soldLog: [] });
+const fresh = () => ({ phase: 'lobby', teams: [], queue: [], unsold: [], round: 1, cur: null, price: 0, lead: null, paused: null, left: 0, end: 0, pauseEnd: 0, duration: 0, bids: 0, lot: 0, pickTurn: null, soldLog: [] });
 A = fresh();
 
 const inc = p => p <= 200 ? 10 : p <= 500 ? 25 : p <= 1000 ? 50 : p <= 2000 ? 100 : p <= 5000 ? 200 : 500;
@@ -47,7 +81,7 @@ const maxBid = t => {
 };
 const fits = (t, p, price) => t.squad.length < MAX && price <= maxBid(t) && !(p.foreign && t.squad.filter(x => x.foreign).length >= FMAX);
 const shuffle = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-const order = list => shuffle(['BAT', 'WK', 'FAST', 'SPIN', 'AR']).flatMap(r => shuffle(list.filter(p => p.role === r)));
+const order = list => shuffle([...new Set(list.map(p => p.role))]).flatMap(r => shuffle(list.filter(p => p.role === r)));
 // Everything sent to clients goes through pub(): internal ids never leave the server.
 const pub = p => p && ({ name: p.name, role: p.role, foreign: p.foreign, base: p.base,
   nickname: p.nickname || '', experience: p.experience || '', performance: p.performance || '', skills: p.skills || '',
@@ -56,7 +90,8 @@ const pub = p => p && ({ name: p.name, role: p.role, foreign: p.foreign, base: p
 function view() {
   const now = Date.now();
   const next = A.cur ? nextPrice() : 0;
-  return { phase: A.phase, round: A.round, cur: pub(A.cur), price: A.price, lead: A.lead, paused: A.paused, bids: A.bids || 0,
+  return { phase: A.phase, round: A.round, cur: pub(A.cur), price: A.price, lead: A.lead, paused: A.paused, bids: A.bids || 0, lot: A.lot || 0,
+    soldLog: A.soldLog, awards: A.phase === 'done' ? computeAwards() : null, pickTurn: A.phase === 'pick' ? A.pickTurn : null,
     left: A.left, remaining: A.queue.length, unsold: A.unsold.map(pub), endsIn: A.paused ? A.left : Math.max(0, A.end - now),
     pauseLeft: A.paused && A.pauseEnd ? Math.max(0, A.pauseEnd - now) : null,
     duration: A.duration || 0,
@@ -78,9 +113,22 @@ function view() {
       return { name: t.name, cap: t.cap || t.name, color: t.color || COLORS[i], emoji: t.emoji || EMOJIS[i % 2], online: t.online, pauses: t.pauses, squad: t.squad.map(pub), budget: BUDGET - spent(t),
         max: A.cur ? Math.max(0, maxBid(t, A.cur)) : Math.max(0, BUDGET - spent(t)),
         can, why, squadCount: t.squad.length, foreignCount, need: Math.max(0, MIN - t.squad.length), slots: Math.max(0, MAX - t.squad.length),
-        pickable: A.phase === 'pick' && t.squad.length < MIN ? A.unsold.filter(p => fits(t, p, p.base)).map(p => p.name) : [],
+        pickable: A.phase === 'pick' && A.pickTurn === i && t.squad.length < MIN ? A.unsold.filter(p => fits(t, p, p.base)).map(p => p.name) : [],
         opponent: o ? { online: o.online, cancelIn: o.online ? 0 : Math.max(0, Math.ceil((CANCEL_MS - (now - (o.since || now))) / 1000)) } : null };
     }) };
+}
+function computeAwards() {
+  const log = A.soldLog || [];
+  if (!log.length) return null;
+  let cost = log[0], bar = log[0], war = log[0];
+  for (const x of log) {
+    if (x.price > cost.price) cost = x;
+    const xr = x.base / Math.max(1, x.price), br = bar.base / Math.max(1, bar.price);
+    if (xr > br + 1e-9 || (Math.abs(xr - br) <= 1e-9 && x.base > bar.base)) bar = x;
+    if (x.bids > war.bids) war = x;
+  }
+  const pick = x => ({ name: x.name, team: x.team, teamIndex: x.teamIndex, color: x.color, emoji: x.emoji, price: x.price, base: x.base, bids: x.bids, role: x.role, foreign: x.foreign });
+  return { costliest: pick(cost), bargain: pick(bar), war: pick(war) };
 }
 const push = () => io.emit('state', view());
 function clearChat() { chat.length = 0; io.emit('history', []); }
@@ -96,7 +144,7 @@ function next() {
   if (A.teams.every(t => t.squad.length >= MAX)) return finish();
   if (!A.queue.length && A.round === 1) { A.round = 2; A.queue = order(A.unsold); A.unsold = []; }
   if (!A.queue.length) return finish();
-  A.cur = A.queue.shift(); A.price = A.cur.base; A.bids = 0; arm(NEW_MS); push();
+  A.cur = A.queue.shift(); A.price = A.cur.base; A.bids = 0; A.lot = (A.lot || 0) + 1; arm(NEW_MS); push();
 }
 function sell() {
   if (A.lead === null) {
@@ -105,6 +153,7 @@ function sell() {
   } else {
     const tm = A.teams[A.lead];
     tm.squad.push({ ...A.cur, price: A.price });
+    A.soldLog.push({ name: A.cur.name, team: tm.name, teamIndex: A.lead, color: tm.color, emoji: tm.emoji, price: A.price, base: A.cur.base, bids: A.bids || 0, role: A.cur.role, foreign: A.cur.foreign });
     say('VPL', `SOLD! ${A.cur.name} to ${tm.name} for ₹${A.price}`);
     io.emit('sold', { name: A.cur.name, team: tm.name, teamIndex: A.lead, color: tm.color, emoji: tm.emoji, price: A.price });
   }
@@ -118,11 +167,32 @@ function recordAuction() {
     catch (e) { console.error('Could not save finished auction:', e.message); }
   })();
 }
+// Short-squad picking: captains take turns (skipping anyone full, blocked or offline), at base price.
+function canPickTeam(i) {
+  const t = A.teams[i];
+  return !!t && t.squad.length < MIN && A.unsold.some(p => fits(t, p, p.base));
+}
+function nextPickTurn(from) {
+  const order = from == null ? [0, 1] : [1 - from, from];
+  for (const i of order) if (A.teams[i] && A.teams[i].online && canPickTeam(i)) return i;
+  for (const i of order) if (canPickTeam(i)) return i;
+  return null;
+}
+function afterPick(by) {
+  const nxt = nextPickTurn(by);
+  if (nxt === null) { finish(); return; }
+  A.pickTurn = nxt; push();
+}
 // Short teams pick unsold players at base price; otherwise the auction is over.
 function finish() {
   clearTimeout(timer); clearTimeout(dropTimer); A.cur = null; A.paused = null; A.pauseEnd = 0;
+  // Lots still waiting when the auction stops (e.g. both squads just filled) stay listed as unsold, so the
+  // final summary and poster account for every player in the roster exactly once.
+  if (A.queue.length) { A.unsold.push(...A.queue); A.queue = []; }
   const short = A.teams.some(t => t.squad.length < MIN && A.unsold.some(p => fits(t, p, p.base)));
-  A.phase = short ? 'pick' : 'done'; push();
+  A.phase = short ? 'pick' : 'done';
+  A.pickTurn = short ? nextPickTurn(null) : null;
+  push();
   if (!short) recordAuction();
 }
 function pause(by, auto) {
@@ -152,16 +222,25 @@ function resync() {
 }
 
 io.on('connection', s => {
-  let me = null, last = 0, reactLast = 0, reactTimes = [];
+  let me = null, last = 0, chatTimes = [], reactLast = 0, reactTimes = [];
   const seat = () => me ? A.teams.findIndex(t => t.token === me.token) : -1;
   s.on('join', ({ name, token } = {}) => {
     if (me) return;
-    name = String(name || '').trim().slice(0, 20); token = String(token || '');
+    // Clip by code point so an emoji at position 20 is never split into a broken surrogate.
+    name = clip(String(name || '').trim().replace(/\s+/g, ' '), 20).trim();
+    token = String(token || '');
     if (!name || !token) return;
     me = { name, token }; s.data.token = token;
     const i = seat();
-    if (i >= 0) { A.teams[i].online = true; A.teams[i].since = 0; resync(); }
-    else s.emit('me', { seat: -1 });
+    if (i >= 0) {
+      A.teams[i].online = true; A.teams[i].since = 0; resync();
+      // Rejoining during pick phase keeps the current turn if it is still playable (a rejoin never steals
+      // the turn from the other captain); otherwise the turn moves to whoever can pick.
+      if (A.phase === 'pick' && !(A.pickTurn != null && A.teams[A.pickTurn] && A.teams[A.pickTurn].online && canPickTeam(A.pickTurn))) {
+        A.pickTurn = nextPickTurn(A.pickTurn);
+        if (A.pickTurn === null) { finish(); s.emit('history', chat); return; }
+      }
+    } else s.emit('me', { seat: -1 });
     s.emit('history', chat); push();
   });
   s.on('captain', id => {
@@ -184,11 +263,17 @@ io.on('connection', s => {
     Object.assign(A.teams[i], { name: x.name, color: x.color, emoji: x.emoji });
     push();
   });
-  s.on('bid', (price, ack) => {
-    const done = r => { if (typeof ack === 'function') ack(r); };
+  s.on('bid', (price, a, b) => {
+    const done = r => { const ack = typeof a === 'function' ? a : b; if (typeof ack === 'function') ack(r); };
+    // Overloads: bid(price, ack) from older clients/tests, bid(price, lot, ack) from the app (lot token stops
+    // a tap meant for the previous player from landing on the next one).
+    const lot = typeof a === 'number' && Number.isFinite(a) ? a : null;
     const i = seat();
     if (i < 0) return done({ ok: false, reason: 'spectator' });
     if (A.phase !== 'live' || A.paused || !A.cur) return done({ ok: false, reason: A.paused ? 'paused' : 'closed' });
+    // A bid at 0s (timer already elapsed) never rescues or lands on the next lot.
+    if (A.end && Date.now() >= A.end) return done({ ok: false, reason: 'closed' });
+    if (lot !== null && lot !== A.lot) return done({ ok: false, reason: 'stale' });
     if (A.lead === i) return done({ ok: false, reason: 'leading' });
     if (price !== nextPrice()) return done({ ok: false, reason: 'stale' });
     if (!fits(A.teams[i], A.cur, price)) return done({ ok: false, reason: 'limit' });
@@ -203,8 +288,11 @@ io.on('connection', s => {
   s.on('resume', () => { if (seat() >= 0 && A.teams.every(t => t.online)) resume(); });
   s.on('pick', name => {
     const i = seat(), t = A.teams[i], p = A.unsold.find(x => x.name === String(name));
-    if (A.phase !== 'pick' || !t || !p || t.squad.length >= MIN || !fits(t, p, p.base)) return;
-    t.squad.push({ ...p, price: p.base }); A.unsold = A.unsold.filter(x => x !== p); finish();
+    if (A.phase !== 'pick' || !t || A.pickTurn !== i || !p || t.squad.length >= MIN || !fits(t, p, p.base)) return;
+    t.squad.push({ ...p, price: p.base });
+    A.soldLog.push({ name: p.name, team: t.name, teamIndex: i, color: t.color, emoji: t.emoji, price: p.base, base: p.base, bids: 0, role: p.role, foreign: p.foreign });
+    A.unsold = A.unsold.filter(x => x !== p);
+    afterPick(i);
   });
   s.on('cancel', () => {
     const i = seat();
@@ -213,9 +301,13 @@ io.on('connection', s => {
     if (A.phase === 'done' || (other && !other.online && Date.now() - other.since >= CANCEL_MS)) reset();
   });
   s.on('chat', text => {
-    if (!me || Date.now() - last < 700) return;
-    last = Date.now();
-    text = String(text || '').trim().slice(0, 200);
+    const now = Date.now();
+    // 700ms between messages plus a burst cap (6 per 8s) so a held Enter key cannot flood everyone.
+    if (!me || now - last < 700) return;
+    chatTimes = chatTimes.filter(t => now - t < 8000);
+    if (chatTimes.length >= 6) return;
+    last = now; chatTimes.push(now);
+    text = clip(String(text || '').trim(), 200);
     if (text) say(me.name, text);
   });
   // One-tap reactions: validated emoji, 700ms per-socket gap and a short burst cap.
@@ -238,6 +330,11 @@ io.on('connection', s => {
     A.teams[i].online = false; A.teams[i].since = Date.now();
     if (A.phase === 'lobby') { A.teams.splice(i, 1); resync(); return push(); }
     if (A.phase === 'live' && !A.paused) return pause(`${me.name} disconnected`, false);
+    if (A.phase === 'pick') {
+      const cur = A.pickTurn;
+      A.pickTurn = nextPickTurn(cur);
+      if (A.pickTurn === null) return finish();
+    }
     push();
   });
 });

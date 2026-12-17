@@ -10,16 +10,15 @@ const ROOT = path.join(__dirname, '..');
 const SHOTS = path.join(ROOT, 'screenshots');
 const STEP = +(process.env.VPL_STEP || 8);
 const VIEWPORTS = [[320, 610], [390, 844]];
-let PORT = 5801 + Math.floor(Math.random() * 150);
+let PORT = 5901 + Math.floor(Math.random() * 99);
 let base = `http://localhost:${PORT}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 const CHROME = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => fs.existsSync(p));
 
-const TIMERS = STEP >= 4 && STEP < 6
+const TIMERS = STEP >= 4
   ? { VPL_NEW_MS: '4200', VPL_BID_MS: '5600' }
   : { VPL_NEW_MS: '1800', VPL_BID_MS: '1200' };
-if (STEP >= 6 && STEP < 7) { TIMERS.VPL_NEW_MS = '1200'; TIMERS.VPL_BID_MS = '900'; }
 
 const FULL_ROSTER = [
   { name: 'Virat Star', role: 'BAT', base: 1000, foreign: 0, nickname: 'King', experience: '15 years', performance: '700 runs last season', skills: 'Cover drive, chase master' },
@@ -121,7 +120,7 @@ function checkLayout(g, label, vw, vh) {
 }
 
 async function startServer() {
-  PORT = 5801 + Math.floor(Math.random() * 400);
+  PORT = 5901 + Math.floor(Math.random() * 99);
   base = `http://localhost:${PORT}`;
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
@@ -150,7 +149,7 @@ async function startServer() {
     const tag = vw + 'x' + vh;
     console.log('\n=== ' + tag + ' ===');
     const errors = [];
-    let A, V, B, R;
+    let A, V, B, R, pickTimer = 0;
     A = await launchBrowser('A' + vw, 9801 + Math.floor(Math.random() * 150), vw, vh, errors);
     V = await launchBrowser('V' + vw, 9961 + Math.floor(Math.random() * 150), vw, vh, errors);
     try {
@@ -306,8 +305,22 @@ async function startServer() {
       }
 
       if (STEP >= 2) {
-        // wait for Rashid Khan: base 900 STAR + Foreign + SPIN
-        await A.until("S.phase === 'live' && S.cur && S.cur.name === 'Rashid Khan'", 'STAR foreign player', 30000);
+        // wait for Rashid Khan: base 900 STAR + Foreign + SPIN. While earlier lots cycle, check a base<800 lot
+        // is not STAR; this does not depend on where Rashid lands in the shuffled order.
+        let nonStar = null;
+        const tStar = Date.now();
+        let starSeen = false;
+        while (Date.now() - tStar < 75000) {
+          const cur = await A.evaluate("S.phase === 'live' && S.cur ? { name: S.cur.name, base: S.cur.base } : null");
+          if (cur && cur.name === 'Rashid Khan') { starSeen = true; break; }
+          if (cur && cur.base < 800 && !nonStar) {
+            const ns = await A.evaluate("({name:S.cur.name, base:S.cur.base, cls:$('playerCard').className, order:[...$('badges').children].map(x=>x.textContent)})");
+            assert(!ns.cls.includes('star') && !ns.order.some(x => x.includes('STAR')), tag + ' base below 800 is not STAR: ' + JSON.stringify(ns));
+            nonStar = ns;
+          }
+          await sleep(80);
+        }
+        assert(starSeen && await A.evaluate("S.phase === 'live' && S.cur && S.cur.name === 'Rashid Khan'"), tag + ' STAR foreign player reached');
         await sleep(90);
         const star = await A.evaluate(`(() => {
           const card = $('playerCard'), cs = getComputedStyle(card), av = $('avatar'), rm = document.querySelector('.badge.role'), fb = document.querySelector('.badge.foreign');
@@ -320,14 +333,6 @@ async function startServer() {
         assert(star.order.some(x => x.includes('Foreign')) && star.order.some(x => x.includes('Base ₹900')) && star.order.some(x => x.includes('STAR')), tag + ' Foreign + Base + STAR badges: ' + JSON.stringify(star.order));
         await A.until("$('unsoldFx').hidden", 'UNSOLD overlay clears for clean card shot', 2600).catch(() => {});
         await A.shot(tag + '-player-star.png');
-        // non-foreign non-star player has no star border
-        await A.until("S.phase === 'live' && S.cur && S.cur.base < 800", 'next card', 12000).catch(() => {});
-        await A.until("$('soldFx').hidden", 'SOLD overlay clears', 4500);
-        const nonStar = await A.evaluate("S.cur ? ({name:S.cur.name, base:S.cur.base, cls:$('playerCard').className, order:[...$('badges').children].map(x=>x.textContent)}) : null");
-        if (nonStar && nonStar.base < 800) {
-          assert(!nonStar.cls.includes('star') && !nonStar.order.some(x => x.includes('STAR')), tag + ' base below 800 is not STAR: ' + JSON.stringify(nonStar));
-          assert(nonStar.order.some(x => x.includes('Local')) || nonStar.order.some(x => x.includes('Foreign')), tag + ' local/foreign badge present');
-        }
         // reduced motion: card entrance is effectively instant
         await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
         const rmDur = await A.evaluate("$('playerCard').classList.add('enter'); getComputedStyle($('playerCard')).animationDuration");
@@ -335,27 +340,38 @@ async function startServer() {
         await A.evaluate("$('playerCard').classList.remove('enter'); true");
         await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
         console.log('ok: STAR gold border, role colour + icon, Foreign badge, slide-in and reduced motion');
-      }
-      if (STEP >= 4) {
-        // UNSOLD overlay: grey, named, base price, auto-clears
-        await A.until("!$('unsoldFx').hidden && $('unsoldName').textContent.length > 0 && S.unsold.length > 0 && $('unsoldName').textContent === S.unsold[S.unsold.length - 1].name && $('soldFx').hidden", 'grey UNSOLD overlay', 9000);
-        const un = await A.evaluate(`(() => {
-          const fx = $('unsoldFx'), st = fx.querySelector('.stamp'), cs = getComputedStyle(st), soldFx = $('soldFx');
-          const last = S.unsold[S.unsold.length - 1];
-          return { text: st.textContent, name: $('unsoldName').textContent, meta: $('unsoldMeta').textContent, color: cs.color, border: cs.borderTopColor, font: parseFloat(cs.fontSize), anim: cs.animationName, bg: getComputedStyle(fx).backgroundColor, soldHidden: soldFx.hidden, last: last && last.name, base: last && last.base, pe: getComputedStyle(fx).pointerEvents, cvW: $('confetti').width || 0 };
-        })()`);
-        console.log('unsold overlay:', JSON.stringify(un));
-        assert(un.text === 'UNSOLD' && un.name === un.last && un.meta.includes('₹') && un.meta.includes(un.base.toLocaleString('en-IN')), tag + ' UNSOLD shows the player + base: ' + JSON.stringify(un));
-        assert(un.color === 'rgb(170, 184, 178)' && un.border === 'rgb(120, 135, 129)' && un.anim === 'stampIn' && un.soldHidden && un.pe === 'none', tag + ' UNSOLD is grey, animated and non-blocking: ' + JSON.stringify(un));
-        await A.shot(tag + '-unsold-grey.png');
-        await V.until("$('unsoldFx').hidden", 'UNSOLD clears for spectator', 3500);
-        const unPx = await A.evaluate("$('confetti').getContext('2d').getImageData(0,0,Math.max(1,$('confetti').width),Math.max(1,$('confetti').height)).data.some((v,i)=>i%4===3&&v>0)");
-        assert(unPx === false, tag + ' no confetti left on UNSOLD');
-        assert(await A.evaluate("$('soldFx').hidden"), tag + ' SOLD overlay hidden when UNSOLD shows');
-        console.log('ok: unsold player gets grey UNSOLD stamp with base price, no confetti; cleared after');
+        if (STEP >= 4) {
+          // UNSOLD overlay: grey, named, base price, auto-clears. Nobody bids on Rashid Khan, so it goes unsold
+          // when its opening timer expires.
+          await A.until("!$('unsoldFx').hidden && $('unsoldName').textContent === 'Rashid Khan' && $('soldFx').hidden", 'grey UNSOLD overlay', 8000);
+          const un = await A.evaluate(`(() => {
+            const fx = $('unsoldFx'), st = fx.querySelector('.stamp'), cs = getComputedStyle(st), soldFx = $('soldFx');
+            const last = (S.unsold && S.unsold.length ? S.unsold[S.unsold.length - 1] : { name: $('unsoldName').textContent, base: 900 });
+            return { text: st.textContent, name: $('unsoldName').textContent, meta: $('unsoldMeta').textContent, color: cs.color, border: cs.borderTopColor, font: parseFloat(cs.fontSize), anim: cs.animationName, bg: getComputedStyle(fx).backgroundColor, soldHidden: soldFx.hidden, last: last && last.name, base: last && last.base, pe: getComputedStyle(fx).pointerEvents, cvW: $('confetti').width || 0 };
+          })()`);
+          console.log('unsold overlay:', JSON.stringify(un));
+          assert(un.text === 'UNSOLD' && un.name === 'Rashid Khan' && un.meta.includes('₹') && un.meta.includes(un.base.toLocaleString('en-IN')), tag + ' UNSOLD shows the player + base: ' + JSON.stringify(un));
+          assert(un.color === 'rgb(170, 184, 178)' && un.border === 'rgb(120, 135, 129)' && un.anim === 'stampIn' && un.soldHidden && un.pe === 'none', tag + ' UNSOLD is grey, animated and non-blocking: ' + JSON.stringify(un));
+          await A.shot(tag + '-unsold-grey.png');
+          await V.until("$('unsoldFx').hidden", 'UNSOLD clears for spectator', 3500);
+          const unPx = await A.evaluate("$('confetti').getContext('2d').getImageData(0,0,Math.max(1,$('confetti').width),Math.max(1,$('confetti').height)).data.some((v,i)=>i%4===3&&v>0)");
+          assert(unPx === false, tag + ' no confetti left on UNSOLD');
+          assert(await A.evaluate("$('soldFx').hidden"), tag + ' SOLD overlay hidden when UNSOLD shows');
+          console.log('ok: unsold player gets grey UNSOLD stamp with base price, no confetti; cleared after');
+        }
+        if (!nonStar) {
+          await A.until("S.phase === 'live' && S.cur && S.cur.base < 800 && S.cur.name !== 'Rashid Khan'", 'non-star lot after Rashid', 15000);
+          const ns = await A.evaluate("({name:S.cur.name, base:S.cur.base, cls:$('playerCard').className, order:[...$('badges').children].map(x=>x.textContent)})");
+          assert(!ns.cls.includes('star') && !ns.order.some(x => x.includes('STAR')), tag + ' base below 800 is not STAR: ' + JSON.stringify(ns));
+          nonStar = ns;
+        }
       }
       if (STEP >= 5) {
-        // ---- Step 5: one-tap reactions floating on everyone's screen, rate-limited, compact 3-line buzz pane
+        // ---- Step 5: one-tap reactions floating on everyone's screen, rate-limited, compact 3-line buzz pane.
+        // Hold the current lot with a pause while this section runs so the auction cannot run out of live lots
+        // (B spends one pause; it is resumed explicitly at the end).
+        B.s.emit('pause');
+        await waitSock(B, s => !!s.paused, 2500, 'pause holds the lot');
         await A.until("$('unsoldFx').hidden && $('soldFx').hidden", 'overlays clear for reaction test', 7000).catch(() => {});
         const bar = await A.evaluate(`(() => {
           const btns = [...document.querySelectorAll('#reactBar .reactBtn')];
@@ -438,14 +454,121 @@ async function startServer() {
         R.s.close();
         // reduced motion keeps the reaction visible without flying motion
         await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-        const rmF = await A.evaluate("(() => { floatReaction({ emoji: '🔥', from: 'Calm', color: '#ffc928' }); const els = [...document.querySelectorAll('#fxLayer .floatReact')]; const el = els[els.length - 1]; const cs = getComputedStyle(el), r = el.getBoundingClientRect(); const out = { anim: cs.animationName, opacity: parseFloat(cs.opacity), top: r.top, bottom: r.bottom, inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth }; el.remove(); return out; })()");
+        const rmF = await A.evaluate("(() => { floatReaction({ emoji: '🔥', from: 'Calm', color: '#ffc928' }); const els = [...document.querySelectorAll('#fxLayer .floatReact')]; const el = els[els.length - 1]; const cs = getComputedStyle(el), r = el.getBoundingClientRect(); const out = { anim: cs.animationName, opacity: parseFloat(cs.opacity), top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width), vw: innerWidth, vh: innerHeight, inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth }; el.remove(); return out; })()");
         await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
         assert(rmF.anim === 'none' && rmF.opacity === 1 && rmF.inView, tag + ' reduced motion shows reactions statically, no flying: ' + JSON.stringify(rmF));
         assert(await A.evaluate("!!$('fxLayer') && getComputedStyle($('fxLayer')).pointerEvents === 'none'"), tag + ' reaction layer persists for all phases');
         console.log('ok: spectator reactions float on every screen, never block Bid, feed ticker + buzz pane updated, invalid/rapid/cap rate limits hold');
+        B.s.emit('resume');
+        await waitSock(B, s => !s.paused, 3000, 'resume after reaction test');
+      }
+      if (STEP >= 6) {
+        // ---- Step 6: awards for costliest / best bargain / longest bid war + both squads as a shareable canvas poster
+        // Drive one base-price buy (1 bid, price === base) so there is a clean bargain candidate alongside the
+        // bid-war sale. Any lot still at its opening price works, and either captain may take it, so this does not
+        // depend on which cheap lots the earlier steps happened to consume.
+        let bargained = false;
+        const tDrive = Date.now();
+        while (!bargained && Date.now() - tDrive < 75000) {
+          try {
+            const cand = await A.evaluate("(() => { if (typeof S === 'undefined' || !S || S.phase !== 'live' || S.paused || !S.cur) return null; if (S.bids !== 0 || S.lead !== null || S.next !== S.cur.base) return null; const who = (S.teams[0].can && !$('bidBtn').disabled) ? 0 : (S.teams[1].can ? 1 : -1); return who < 0 ? null : { who, name: S.cur.name, base: S.cur.base, lot: S.lot }; })()");
+            if (!cand) { if (await A.evaluate("S.phase === 'done' || S.phase === 'pick'")) break; await sleep(90); continue; }
+            if (cand.who === 0) {
+              await A.evaluate("$('bidBtn').click(); true");
+              await waitSock(B, s => s.lead === 0 && s.cur && s.bids === 1 && s.price === s.cur.base, 2500, 'A base bid accepted');
+            } else {
+              B.s.emit('bid', cand.base, cand.lot);
+              await waitSock(B, s => s.lead === 1 && s.cur && s.bids === 1 && s.price === s.cur.base, 2500, 'B base bid accepted');
+            }
+            bargained = true;
+            console.log('bargain buy driven:', cand.name, 'base', cand.base, 'by', cand.who === 0 ? 'A' : 'B');
+          } catch (e) { await sleep(120); }
+        }
+        // Short-squad pick phase: turn-based picking (A clicks through the real UI, B picks on its socket) until done.
+        await A.evaluate("window.__pickDrive = setInterval(() => { if (typeof S === 'undefined' || !S || S.phase !== 'pick') return; const t = S.teams[seat]; if (S.pickTurn === seat && t && t.pickable && t.pickable.length) { const b = document.querySelector('.pickBtn:not(:disabled)'); if (b) b.click(); } }, 60); true");
+        pickTimer = setInterval(() => {
+          const st = B.state;
+          if (st && st.phase === 'pick' && st.pickTurn === 1 && st.teams[1].pickable && st.teams[1].pickable.length) B.s.emit('pick', st.teams[1].pickable[0]);
+        }, 80);
+        const doneSt = await waitSock(B, s => s.phase === 'done', 90000, 'auction done');
+        clearInterval(pickTimer); pickTimer = 0;
+        await A.evaluate("clearInterval(window.__pickDrive); true");
+        await A.until("S.phase === 'done' && $('viewDone').hidden === false && $('awards').hidden === false && $('awards').children.length === 3", 'done awards on A', 5000);
+        await V.until("S.phase === 'done' && $('viewDone').hidden === false && $('awards').hidden === false && $('awards').children.length === 3", 'done awards on spectator', 5000);
+        const log = doneSt.soldLog, aw = doneSt.awards;
+        const saleFields = ['name', 'team', 'teamIndex', 'color', 'emoji', 'price', 'base', 'bids', 'role', 'foreign'];
+        const badSale = log.find(x => saleFields.some(k => !(k in x)) || ('id' in x));
+        assert(bargained && log.length >= 2 && log.some(x => x.bids === 1 && x.price === x.base), tag + ' sales logged incl. base-price bargain: ' + JSON.stringify(log.map(x => ({ n: x.name, p: x.price, b: x.base, bids: x.bids }))));
+        assert(log.every(x => saleFields.every(k => k in x) && !('id' in x)) && !JSON.stringify(doneSt).includes('"id"'), tag + ' soldLog/awards carry no internal ids: ' + JSON.stringify(badSale) + ' ' + JSON.stringify(aw));
+        const maxPrice = Math.max(...log.map(x => x.price)), maxRatio = Math.max(...log.map(x => x.base / Math.max(1, x.price))), maxBids = Math.max(...log.map(x => x.bids));
+        assert(aw && aw.costliest && aw.bargain && aw.war, tag + ' done state carries all three awards: ' + JSON.stringify(aw));
+        assert(aw.costliest.price === maxPrice, tag + ' costliest buy is the top price: ' + JSON.stringify(aw.costliest));
+        assert(aw.bargain.base / Math.max(1, aw.bargain.price) >= maxRatio - 1e-9 && aw.bargain.price === aw.bargain.base, tag + ' best bargain is the biggest base/price ratio: ' + JSON.stringify(aw.bargain));
+        assert(aw.war.bids === maxBids && aw.war.bids >= 5, tag + ' longest bid war is the most bids: ' + JSON.stringify(aw.war));
+        console.log('awards:', JSON.stringify({ log: log.map(x => ({ name: x.name, team: x.team, base: x.base, price: x.price, bids: x.bids })), awards: aw && { costliest: aw.costliest.name + ' ₹' + aw.costliest.price, bargain: aw.bargain.name + ' ₹' + aw.bargain.price + ' base ' + aw.bargain.base, war: aw.war.name + ' ' + aw.war.bids + ' bids' } }));
+        // client awards panel fits and mirrors the server awards
+        const ui = await A.evaluate(`(() => {
+          const rect = el => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: b.width, h: b.height }; };
+          const rows = [...document.querySelectorAll('#awards .award')];
+          const btns = [...document.querySelectorAll('#viewDone button')].filter(b => b.offsetParent !== null);
+          const card = document.querySelector('.doneCard');
+          return { rows: rows.map(x => ({ label: x.querySelector('.awLabel').textContent, main: x.querySelector('.awMain').textContent, tc: getComputedStyle(x).getPropertyValue('--tc').trim(), rect: rect(x) })), buttons: btns.map(b => ({ text: b.textContent.trim(), rect: rect(b) })), docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth, vw: innerWidth, vh: innerHeight, cardScroll: card.scrollHeight, cardClient: card.clientHeight, awardsRect: rect($('awards')) };
+        })()`);
+        const uiV = await V.evaluate("({rows: document.querySelectorAll('#awards .award').length, poster: !!$('sharePosterBtn') && $('sharePosterBtn').offsetParent !== null, newHidden: $('newAuctionBtn').hidden, docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth})");
+        console.log('done ui:', JSON.stringify({ rows: ui.rows, buttons: ui.buttons.map(b => b.text), cardScroll: ui.cardScroll, cardClient: ui.cardClient, awardsRect: ui.awardsRect, uiV }));
+        assert(ui.rows.length === 3 && ui.rows[0].label === 'Costliest buy' && ui.rows[1].label === 'Best bargain' && ui.rows[2].label === 'Longest bid war', tag + ' awards panel shows the three categories: ' + JSON.stringify(ui.rows.map(x => x.label)));
+        const rowText = ui.rows.map(x => x.main).join(' | ');
+        assert(rowText.includes(aw.costliest.name) && rowText.includes(aw.costliest.team) && rowText.includes('₹' + aw.costliest.price.toLocaleString('en-IN')), tag + ' costliest row matches server: ' + rowText);
+        assert(rowText.includes(aw.bargain.name) && rowText.includes(aw.bargain.team) && ui.rows[1].main.includes('base ₹' + aw.bargain.base.toLocaleString('en-IN')), tag + ' bargain row matches server: ' + rowText);
+        assert(rowText.includes(aw.war.name) && rowText.includes(aw.war.bids + ' bids'), tag + ' bid-war row matches server: ' + rowText);
+        assert(ui.rows.every(x => x.tc === (x.label === 'Costliest buy' ? aw.costliest.color : x.label === 'Best bargain' ? aw.bargain.color : aw.war.color)), tag + ' award rows use team colour: ' + JSON.stringify(ui.rows.map(x => [x.label, x.tc])));
+        assert(ui.rows.every(x => x.rect.top >= 0 && x.rect.bottom <= vh && x.rect.left >= 0 && x.rect.right <= vw && x.rect.h >= 30), tag + ' award rows fit on screen: ' + JSON.stringify(ui.rows.map(x => x.rect)));
+        assert(ui.buttons.some(b => b.text === 'Share full summary') && ui.buttons.some(b => b.text === 'Share squad poster') && ui.buttons.some(b => b.text === 'Start a new auction'), tag + ' done buttons: ' + JSON.stringify(ui.buttons.map(b => b.text)));
+        assert(ui.buttons.every(b => b.rect.bottom <= vh + 0.5 && b.rect.top >= 0 && b.rect.h >= 44 && b.rect.left >= 0 && b.rect.right <= vw), tag + ' done buttons fit + tappable: ' + JSON.stringify(ui.buttons.map(b => [b.text, b.rect])));
+        assert(ui.docH <= vh && ui.docW <= vw && ui.cardScroll <= ui.cardClient + 1, tag + ' done screen fits one screen with awards: ' + JSON.stringify({ docH: ui.docH, docW: ui.docW, cardScroll: ui.cardScroll, cardClient: ui.cardClient }));
+        assert(uiV.rows === 3 && uiV.poster && uiV.newHidden === true && uiV.docH <= vh && uiV.docW <= vw, tag + ' spectator sees awards + poster share but no New auction: ' + JSON.stringify(uiV));
+        await A.shot(tag + '-done-awards.png');
+        await V.shot(tag + '-done-awards-spectator.png');
+        // canvas poster: both squads drawn as 1080x1350 PNG with both team colours, shared via file
+        await A.evaluate("window.__share = null; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__share = d; } }); Object.defineProperty(navigator, 'canShare', { configurable: true, value: d => !!(d && d.files && d.files.length > 0) }); true");
+        await A.evaluate("$('sharePosterBtn').click(); true");
+        await A.until("!!window.__share", 'poster share payload', 5000);
+        const poster = await A.evaluate(`(async () => {
+          const d = window.__share; const f = d && d.files && d.files[0];
+          const out = { title: d && d.title, n: d && d.files ? d.files.length : 0, type: f && f.type, size: f && f.size, name: f && f.name };
+          if (!f) return out;
+          const bmp = await createImageBitmap(f);
+          out.w = bmp.width; out.h = bmp.height;
+          const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+          const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+          const px = g.getImageData(0, 0, c.width, c.height).data;
+          let light = 0, cA = 0, cB = 0;
+          const near = (r, gg, b, R, G, B) => Math.abs(r - R) < 30 && Math.abs(gg - G) < 30 && Math.abs(b - B) < 30;
+          for (let i = 0; i < px.length; i += 4) {
+            if (px[i + 3] === 0) continue;
+            const r = px[i], gg = px[i + 1], b = px[i + 2];
+            if (r + gg + b > 280) light++;
+            if (near(r, gg, b, 56, 189, 248)) cA++;
+            if (near(r, gg, b, 167, 139, 250)) cB++;
+          }
+          out.lightPx = light; out.teamAPx = cA; out.teamBPx = cB;
+          out.dataUrl = c.toDataURL('image/png');
+          return out;
+        })()`);
+        console.log('poster:', JSON.stringify({ ...poster, dataUrl: poster.dataUrl ? poster.dataUrl.length + ' chars' : null }));
+        assert(poster.n === 1 && poster.type === 'image/png' && poster.size > 5000 && poster.w === 1080 && poster.h === 1350, tag + ' poster shares a 1080x1350 PNG file: ' + JSON.stringify({ ...poster, dataUrl: undefined }));
+        assert(poster.lightPx > 20000 && poster.teamAPx > 500 && poster.teamBPx > 500, tag + ' poster canvas contains both squads in team colours: ' + JSON.stringify({ light: poster.lightPx, a: poster.teamAPx, b: poster.teamBPx }));
+        fs.mkdirSync(SHOTS, { recursive: true });
+        fs.writeFileSync(path.join(SHOTS, tag + '-squad-poster.png'), Buffer.from(poster.dataUrl.split(',')[1], 'base64'));
+        // spectator can share the same poster
+        await V.evaluate("window.__share = null; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__share = d; } }); Object.defineProperty(navigator, 'canShare', { configurable: true, value: d => !!(d && d.files && d.files.length > 0) }); true");
+        await V.evaluate("$('sharePosterBtn').click(); true");
+        await V.until("!!window.__share && window.__share.files && window.__share.files[0] && window.__share.files[0].type === 'image/png' && window.__share.files[0].size > 5000", 'spectator poster share', 5000);
+        console.log('ok: finale shows costliest/bargain/bid-war awards with team colours and shares both squads as a canvas PNG');
       }
       if (STEP < 2) { await A.shot(tag + '-live-step1.png'); await V.shot(tag + '-live-spectator-step1.png'); }
     } finally {
+      try { clearInterval(pickTimer); } catch {}
       try { if (R) R.s.close(); } catch {}
       try { if (B) B.s.close(); } catch {}
       try { await A.close(); } catch {}

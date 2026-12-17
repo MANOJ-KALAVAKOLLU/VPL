@@ -1,7 +1,7 @@
 // Player store. Source of truth for the running auction is memory; Postgres (when DATABASE_URL is set)
 // is only touched on startup, admin edits and after an auction finishes.
 const SEED = require('./players');
-const ROLES = ['BAT', 'WK', 'FAST', 'SPIN', 'AR'];
+const ROLES = ['BAT', 'WK', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
 const key = s => String(s).trim().toLowerCase();
 const text = v => typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
 const DETAIL_LABELS = { nickname: 'Nickname', experience: 'Experience', performance: 'Previous performance', skills: 'Skills' };
@@ -17,7 +17,7 @@ function normalize(input) {
   const name = text(input.name).slice(0, 40);
   if (!name) return { error: 'Name is required' };
   const role = String(input.role || '').toUpperCase();
-  if (!ROLES.includes(role)) return { error: 'Role must be BAT, WK, FAST, SPIN or AR' };
+  if (!ROLES.includes(role)) return { error: 'Role must be BAT, WK, WK-BAT, FAST, SPIN or AR' };
   const base = Number(input.base);
   if (!Number.isInteger(base) || base < 100 || base > 100000) return { error: 'Base price must be a whole number from 100 to 100000' };
   const foreign = [true, 1, '1', 'true', 'on'].includes(input.foreign) ? 1 : 0;
