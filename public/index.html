@@ -41,13 +41,13 @@ input{font:inherit;color:var(--text)}
 .view{flex:1;min-width:0;min-height:0}
 .live{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0;overflow:hidden}
 .teamsStrip{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
-.teamCard{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:5px 8px;min-width:0;transition:border-color .15s,box-shadow .15s}
-.teamCard.me{background:#0e3226}
-.teamCard.lead{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
-.teamCard.oppLead{border-color:#8a4b4b;box-shadow:inset 0 0 0 1px rgba(255,112,112,.5)}
+.teamCard{--tc:#2ee08b;--tint:rgba(46,224,139,.14);--tint2:rgba(46,224,139,.24);--glow:rgba(46,224,139,.3);background:linear-gradient(135deg,var(--tint),var(--panel) 72%);border:1px solid var(--line);border-left:3px solid var(--tc);border-radius:11px;padding:5px 8px 5px 7px;min-width:0;transition:border-color .15s,box-shadow .15s,background .15s}
+.teamCard.me{background:linear-gradient(135deg,var(--tint2),#0e3226 78%)}
+.teamCard.lead,.teamCard.oppLead{border-color:var(--tc);box-shadow:inset 0 0 0 1px var(--tc),0 0 14px var(--glow)}
 .teamTop{display:flex;align-items:center;gap:4px;min-width:0}
+.tEmoji{width:20px;height:20px;flex:none;border-radius:6px;background:var(--tc);color:#07150f;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1}
 .tName{font-size:12.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.teamCard.lead .tName{color:var(--green)}
+.teamCard.lead .tName,.teamCard.oppLead .tName{color:var(--tc)}
 .youTag{font-size:8px;font-weight:900;letter-spacing:.5px;color:#10241c;background:var(--green);border-radius:4px;padding:1px 4px;flex:none}
 .offTag{font-size:8px;font-weight:800;color:var(--red);flex:none}
 .purseRow{display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin-top:1px;min-width:0}
@@ -104,7 +104,26 @@ input{font:inherit;color:var(--text)}
 .lobbyMark,.doneMark{font-size:42px;line-height:1}
 .lobbyCard h2,.doneCard h2{font-size:24px;margin:0;color:#fff;line-height:1.1}
 .lobbyCard p,.doneCard p{margin:0;font-size:14px;line-height:1.35;color:var(--muted);max-width:300px}
-.lobbyActions{width:100%;max-width:300px;margin-top:4px}
+.lobbyActions{width:100%;max-width:300px;margin-top:4px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.lobbyActions .outlineBtn{width:100%}
+.lobbyCard.identifying .lobbyMark,.lobbyCard.identifying>p{display:none}
+.lobbyCard.identifying h2{font-size:20px}
+.idForm{width:100%;max-width:310px;display:flex;flex-direction:column;gap:7px;text-align:left}
+.idPreview{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border-radius:12px;background:linear-gradient(135deg,var(--tint,rgba(46,224,139,.2)),#0b241b);border:1px solid var(--tc,var(--gold));font-size:16px;font-weight:900;color:#fff;padding:4px 10px}
+.idPreview .idPrevEmoji{font-size:20px;line-height:1}
+.idLabel{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#8fb8a6}
+.teamInput{width:100%;height:44px;padding:0 11px;border-radius:10px;border:1px solid #4a7c66;background:#0b241b;color:#fff;font-size:16px;font-weight:700;outline:none}
+.teamInput:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,201,40,.25)}
+.idRow{display:flex;align-items:center;gap:8px;min-height:38px}
+.idRow .idLabel{flex:none;width:44px}
+.colorPick{display:flex;gap:3px;flex:1;min-width:0;justify-content:space-between}
+.swatch{flex:1;min-width:0;max-width:30px;height:26px;min-height:26px;border-radius:50%;border:2px solid transparent;padding:0;box-shadow:inset 0 0 0 2px #07150f}
+.swatch[aria-pressed=true]{border-color:#fff;box-shadow:inset 0 0 0 2px #07150f,0 0 0 2px var(--gold)}
+.emojiPick{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;flex:1;min-width:0}
+.emojiBtn{height:34px;min-height:34px;border-radius:9px;border:1px solid #245943;background:#0b241b;font-size:18px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center}
+.emojiBtn[aria-pressed=true]{border-color:var(--gold);background:#1a4636;box-shadow:0 0 0 1px var(--gold)}
+.ghostBtn{min-height:38px;border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:800;padding:0}
+.idForm .primaryBtn{margin-top:0;min-height:48px}
 .pick{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
 .pickHead{flex:none;padding:2px 2px 0}
 .pickHead h2{margin:0;font-size:20px;color:#fff}
@@ -129,9 +148,11 @@ input{font:inherit;color:var(--text)}
 .chatForm input{flex:1;min-width:0;height:48px;padding:0 12px;border-radius:10px;border:1px solid #3f715b;background:#0e3024;color:#fff;font-size:16px;outline:none}
 .chatForm input:focus{border-color:var(--gold)}
 .sendBtn{min-height:48px;padding:0 14px;border:0;border-radius:10px;background:var(--gold);color:#10241c;font-size:13px;font-weight:800}
-.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.box{--tc:#2ee08b;--tint:rgba(46,224,139,.14);background:linear-gradient(135deg,var(--tint),var(--card) 60%);border:1px solid var(--line);border-left:3px solid var(--tc);border-radius:10px;padding:8px 10px;margin-bottom:8px}
 .box:last-child{margin-bottom:0}
-.squadHead{display:flex;align-items:center;gap:5px;font-size:14px;color:#fff}
+.squadHead{display:flex;align-items:center;gap:6px;font-size:14px;color:#fff}
+.squadHead b{color:var(--tc);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teamBadge{width:22px;height:22px;flex:none;border-radius:7px;background:var(--tc);color:#07150f;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1}
 .tag{font-size:8px;font-weight:900;letter-spacing:.5px;color:#10241c;background:var(--green);border-radius:4px;padding:1px 4px}
 .squadStats{font-size:11px;line-height:1.3;color:var(--muted);margin-top:2px}
 .roleGroup{font-size:11px;font-weight:800;color:#ffd75e;margin-top:5px}
@@ -205,22 +226,31 @@ input{font:inherit;color:var(--text)}
         <h2 id="lobbyTitle">Waiting for captains</h2>
         <p id="lobbyText">Join as a captain or watch the auction.</p>
         <div id="lobbyActions" class="lobbyActions"></div>
+        <form id="idForm" class="idForm" hidden>
+          <div id="idPreview" class="idPreview"><span id="idPrevEmoji" class="idPrevEmoji">🦁</span><span id="idPrevName">Your team</span></div>
+          <label class="idLabel" for="teamName">Team name</label>
+          <input id="teamName" class="teamInput" maxlength="20" placeholder="e.g. Thunder XI" autocomplete="off">
+          <div class="idRow"><span class="idLabel">Colour</span><div id="colorPick" class="colorPick" role="group" aria-label="Team colour"></div></div>
+          <div class="idRow"><span class="idLabel">Emoji</span><div id="emojiPick" class="emojiPick" role="group" aria-label="Team emoji"></div></div>
+          <button id="idSubmit" class="primaryBtn" type="submit">Enter auction</button>
+          <button id="idCancel" class="ghostBtn" type="button">Back</button>
+        </form>
       </div>
     </section>
     <section id="viewLive" class="view live" hidden>
       <div class="teamsStrip">
         <div id="team0" class="teamCard">
-          <div class="teamTop"><span id="tName0" class="tName">—</span><span id="tYou0" class="youTag" hidden>YOU</span><span id="tOff0" class="offTag" hidden>offline</span></div>
+          <div class="teamTop"><span id="tEmoji0" class="tEmoji">🦁</span><span id="tName0" class="tName">—</span><span id="tYou0" class="youTag" hidden>YOU</span><span id="tOff0" class="offTag" hidden>offline</span></div>
           <div class="purseRow"><span id="tPurse0" class="purse">₹0</span><span id="tMax0" class="maxBid">Max ₹0</span></div>
           <div class="squadRow"><span id="tSquad0">Squad 0/15</span><span id="tNeed0">Need 12</span></div>
         </div>
         <div id="team1" class="teamCard">
-          <div class="teamTop"><span id="tName1" class="tName">—</span><span id="tYou1" class="youTag" hidden>YOU</span><span id="tOff1" class="offTag" hidden>offline</span></div>
+          <div class="teamTop"><span id="tEmoji1" class="tEmoji">🐯</span><span id="tName1" class="tName">—</span><span id="tYou1" class="youTag" hidden>YOU</span><span id="tOff1" class="offTag" hidden>offline</span></div>
           <div class="purseRow"><span id="tPurse1" class="purse">₹0</span><span id="tMax1" class="maxBid">Max ₹0</span></div>
           <div class="squadRow"><span id="tSquad1">Squad 0/15</span><span id="tNeed1">Need 12</span></div>
         </div>
       </div>
-      <section class="playerCard card">
+      <section id="playerCard" class="playerCard card">
         <div id="pname" class="pname">—</div>
         <div id="badges" class="badges"></div>
         <dl id="facts" class="facts" hidden></dl>
@@ -294,9 +324,23 @@ input{font:inherit;color:var(--text)}
 const $ = id => document.getElementById(id), s = io();
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fmt = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+const ID_COLORS = ['#2ee08b', '#ff7070', '#38bdf8', '#ffc928', '#a78bfa', '#fb923c', '#f472b6', '#f8fafc'];
+const ID_EMOJIS = ['🦁', '🐯', '🦈', '🐉', '🦅', '🔥', '⚡', '👑', '🚀', '🐺', '🦊', '🏏'];
+const rgba = (hex, a) => {
+  const h = /^#[0-9a-f]{6}$/i.test(String(hex)) ? String(hex) : '#2ee08b';
+  return 'rgba(' + parseInt(h.slice(1, 3), 16) + ',' + parseInt(h.slice(3, 5), 16) + ',' + parseInt(h.slice(5, 7), 16) + ',' + a + ')';
+};
+const teamColor = (t, i) => t && /^#[0-9a-f]{6}$/i.test(String(t.color)) ? t.color : ID_COLORS[(i || 0) % ID_COLORS.length];
+const teamEmoji = (t, i) => t && t.emoji ? t.emoji : ID_EMOJIS[(i || 0) % 2];
+function paintTeam(el, color) { if (!el) return; el.style.setProperty('--tc', color); el.style.setProperty('--tint', rgba(color, .14)); el.style.setProperty('--tint2', rgba(color, .26)); el.style.setProperty('--glow', rgba(color, .3)); }
+function loadIdentity() {
+  try { const x = JSON.parse(localStorage.vplIdentity || 'null'); if (x && typeof x === 'object') return { name: String(x.name || '').slice(0, 20), color: ID_COLORS.includes(x.color) ? x.color : '', emoji: ID_EMOJIS.includes(x.emoji) ? x.emoji : '' }; } catch (e) {}
+  return { name: '', color: '', emoji: '' };
+}
 let token = localStorage.token || (localStorage.token = Math.random().toString(36).slice(2) + Date.now());
 let seat = -1, S = null, prevS = null, ends = 0, pEnds = 0, cancelEnds = 0, cancelReady = false;
 let pendingBid = false, pendingTimer = 0, everConnected = false, sheetOpen = null, chatUnread = 0, pauseConfirmOpen = false;
+let identity = loadIdentity(), idEditing = false;
 let lastCur = null, lastBadges = '', lastFacts = '', lastSquads = '', lastUnsold = '', lastPick = '', lastLobby = '';
 let outbidTimer = 0, soldTimer = 0, iBid = false, feed = [], lastFeed = '';
 
@@ -310,9 +354,54 @@ function join() {
   $('join').hidden = true; $('app').hidden = false;
   s.emit('join', { name: n, token });
 }
-function beCaptain() { s.emit('captain'); }
+function beCaptain() { openIdentity(); }
+function defaultIdentity() {
+  const team = seat >= 0 && S && S.teams[seat];
+  if (team) return { name: team.name, color: teamColor(team, seat), emoji: teamEmoji(team, seat) };
+  const idx = S ? S.teams.length : 0;
+  const nick = localStorage.nick || '';
+  return { name: identity.name || nick || 'My Team', color: identity.color || ID_COLORS[idx % ID_COLORS.length], emoji: identity.emoji || ID_EMOJIS[idx % 2] };
+}
+function openIdentity() {
+  if (!S || S.phase !== 'lobby') return;
+  identity = defaultIdentity();
+  idEditing = true;
+  $('teamName').value = identity.name;
+  renderLobby();
+  try { $('teamName').focus({ preventScroll: true }); } catch (e) {}
+}
+function syncIdentityUi() {
+  const col = identity.color || ID_COLORS[0], emo = identity.emoji || ID_EMOJIS[0];
+  const name = ($('teamName').value || '').trim() || 'Your team';
+  setText($('idPrevName'), name);
+  setText($('idPrevEmoji'), emo);
+  paintTeam($('idPreview'), col);
+  $('idPreview').style.setProperty('--tint', rgba(col, .24));
+  [...$('colorPick').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.color === col ? 'true' : 'false'));
+  [...$('emojiPick').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.emoji === emo ? 'true' : 'false'));
+  setText($('idSubmit'), seat >= 0 ? 'Save team' : 'Enter auction');
+}
+function buildIdentityPickers() {
+  $('colorPick').innerHTML = ID_COLORS.map(c => '<button type="button" class="swatch" data-color="' + c + '" style="background:' + c + '" aria-label="Colour ' + c + '" aria-pressed="false"></button>').join('');
+  $('emojiPick').innerHTML = ID_EMOJIS.map(e => '<button type="button" class="emojiBtn" data-emoji="' + e + '" aria-label="Emoji ' + e + '" aria-pressed="false">' + e + '</button>').join('');
+}
 $('joinBtn').onclick = join;
 $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); join(); } });
+buildIdentityPickers();
+$('teamName').addEventListener('input', () => { identity.name = $('teamName').value.slice(0, 20); syncIdentityUi(); });
+$('colorPick').onclick = e => { const b = e.target.closest('[data-color]'); if (!b) return; identity.color = b.dataset.color; syncIdentityUi(); };
+$('emojiPick').onclick = e => { const b = e.target.closest('[data-emoji]'); if (!b) return; identity.emoji = b.dataset.emoji; syncIdentityUi(); };
+$('idCancel').onclick = () => { idEditing = false; renderLobby(); };
+$('idForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('teamName').value.trim().replace(/\s+/g, ' ').slice(0, 20);
+  if (!name) { $('teamName').focus(); return; }
+  identity = { name, color: identity.color || ID_COLORS[0], emoji: identity.emoji || ID_EMOJIS[0] };
+  try { localStorage.vplIdentity = JSON.stringify(identity); } catch (err) {}
+  idEditing = false;
+  if (seat < 0) s.emit('captain', identity); else s.emit('identity', identity);
+  renderLobby();
+};
 
 function setConn(ok) {
   const el = $('conn');
@@ -393,8 +482,10 @@ s.on('sold', d => {
   const html = '<b>SOLD</b> ' + esc(d.name) + ' to ' + esc(d.team) + ' for ₹' + d.price;
   if (!(feed.length && feed[feed.length - 1].kind === 'sale' && feed[feed.length - 1].html === html)) pushFeed({ kind: 'sale', html }, true);
   const fx = $('soldFx'); if (!fx) return;
+  const col = /^#[0-9a-f]{6}$/i.test(String(d.color || '')) ? d.color : '#ffc928';
+  paintTeam(fx, col);
   $('soldName').textContent = d.name;
-  $('soldMeta').textContent = d.team + ' · ' + fmt(d.price);
+  $('soldMeta').textContent = (d.emoji ? d.emoji + ' ' : '') + d.team + ' · ' + fmt(d.price);
   fx.hidden = false; fx.classList.remove('show'); void fx.offsetWidth; fx.classList.add('show');
   clearTimeout(soldTimer);
   soldTimer = setTimeout(() => { fx.hidden = true; fx.classList.remove('show'); }, 2400);
@@ -422,15 +513,28 @@ function renderHeader() {
   setText($('roundInfo'), S.phase === 'live' ? ('R' + S.round + ' · ' + (S.remaining === 0 ? 'Last player' : S.remaining + ' left')) : S.phase === 'pick' ? 'Pick phase' : S.phase === 'done' ? 'Auction done' : 'Lobby');
 }
 function renderLobby() {
-  const sig = JSON.stringify([S.teams.map(t => t.name), seat]);
+  const sig = JSON.stringify([S.teams.map(t => [t.name, t.color, t.emoji, t.cap]), seat, idEditing, idEditing ? identity : null]);
   if (sig === lastLobby) return;
   lastLobby = sig;
   const n = S.teams.length;
+  $('viewLobby').querySelector('.lobbyCard').classList.toggle('identifying', idEditing);
+  $('idForm').hidden = !idEditing;
+  if (idEditing) { setText($('lobbyTitle'), 'Pick your team identity'); $('lobbyActions').innerHTML = ''; syncIdentityUi(); return; }
   let title = 'Waiting for captains', text = 'Join as a captain or watch the auction.', actions = '';
-  if (seat >= 0) { title = "You're Captain " + (seat + 1); text = n < 2 ? 'Waiting for the other captain…' : 'Starting the auction…'; }
-  else if (n === 0) { text = 'Be one of the two captains, or wait to watch.'; actions = '<button class="primaryBtn" type="button" onclick="beCaptain()">Be a captain</button>'; }
-  else if (n === 1) { title = S.teams[0].name + ' is waiting'; text = 'Be the second captain to start the auction.'; actions = '<button class="primaryBtn" type="button" onclick="beCaptain()">Be a captain</button>'; }
-  else { title = 'Auction starting…'; text = 'Both captains are in.'; }
+  if (seat >= 0) {
+    const my = S.teams[seat];
+    title = "You're Captain " + (seat + 1);
+    text = my ? teamEmoji(my, seat) + ' ' + my.name + ' · ' : '';
+    text += n < 2 ? 'Waiting for the other captain…' : 'Starting the auction…';
+    if (my && n < 2) actions = '<button class="primaryBtn" type="button" onclick="openIdentity()">Edit team</button>';
+  } else if (n === 0) {
+    text = 'Be one of the two captains, or wait to watch.';
+    actions = '<button class="primaryBtn" type="button" onclick="beCaptain()">Be a captain</button>';
+  } else if (n === 1) {
+    title = teamEmoji(S.teams[0], 0) + ' ' + S.teams[0].name + ' is waiting';
+    text = 'Be the second captain to start the auction.';
+    actions = '<button class="primaryBtn" type="button" onclick="beCaptain()">Be a captain</button>';
+  } else { title = 'Auction starting…'; text = 'Both captains are in.'; }
   setText($('lobbyTitle'), title); setText($('lobbyText'), text);
   if ($('lobbyActions').innerHTML !== actions) $('lobbyActions').innerHTML = actions;
 }
@@ -458,17 +562,20 @@ function renderLive() {
   const lead = $('lead');
   setText(lead, S.lead === null ? 'No bids yet' : (S.lead === seat ? 'You are leading' : S.teams[S.lead].name + ' leads'));
   lead.className = 'lead' + (S.lead === seat ? ' good' : S.lead !== null ? ' bad' : '');
+  lead.style.color = S.lead === null ? '' : teamColor(S.teams[S.lead], S.lead);
   renderLiveStatus(); renderDock(); updateTimer();
 }
 function renderTeams() {
   S.teams.forEach((t, i) => {
     const card = $('team' + i); if (!card) return;
     const leading = S.lead === i && S.phase === 'live';
+    paintTeam(card, teamColor(t, i));
     setClass(card, 'lead', leading && i === seat);
     setClass(card, 'oppLead', leading && i !== seat);
     setClass(card, 'me', i === seat);
     const count = t.squadCount == null ? t.squad.length : t.squadCount;
     const full = count >= 15;
+    setText($('tEmoji' + i), teamEmoji(t, i));
     setText($('tName' + i), t.name);
     $('tYou' + i).hidden = i !== seat;
     $('tOff' + i).hidden = t.online;
@@ -560,7 +667,8 @@ function renderSquads() {
       if (!a.length) return '';
       return '<div class="roleGroup">' + r + ' (' + a.length + ')</div>' + a.map(x => '<div class="squadLine"><span>' + esc(x.name) + '</span><span>' + fmt(x.price) + '</span></div>').join('');
     }).join('');
-    return '<div class="box"><div class="squadHead"><b>' + esc(t.name) + '</b>' + (i === seat ? '<span class="tag">YOU</span>' : '') + '</div>' +
+    const col = teamColor(t, i);
+    return '<div class="box" style="--tc:' + col + '"><div class="squadHead"><span class="teamBadge">' + esc(teamEmoji(t, i)) + '</span><b>' + esc(t.name) + '</b>' + (i === seat ? '<span class="tag">YOU</span>' : '') + '</div>' +
       '<div class="squadStats">Left ' + fmt(t.budget) + ' · Spent ' + fmt(10000 - t.budget) + ' · Foreign ' + (t.foreignCount == null ? t.squad.filter(x => x.foreign).length : t.foreignCount) + '/8 · ' + (t.squadCount == null ? t.squad.length : t.squadCount) + '/15</div>' + groups +
       (S.phase === 'done' ? '<button class="shareBtn" type="button" onclick="shareTeam(' + i + ')">Share team</button>' : '') + '</div>';
   }).join('') || '<p class="muted">No teams yet.</p>';

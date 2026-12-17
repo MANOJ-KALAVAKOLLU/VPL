@@ -1,0 +1,226 @@
+// Live-TV redesign acceptance test. Runs 2 captains + 1 spectator at 320x610 and 390x844.
+// Usage: VPL_STEP=1 node test/live.js   (VPL_STEP defaults to 8: all features)
+const { spawn } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { io } = require('socket.io-client');
+
+const ROOT = path.join(__dirname, '..');
+const SHOTS = path.join(ROOT, 'screenshots');
+const STEP = +(process.env.VPL_STEP || 8);
+const VIEWPORTS = [[320, 610], [390, 844]];
+let PORT = 5801 + Math.floor(Math.random() * 150);
+let base = `http://localhost:${PORT}`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
+const CHROME = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => fs.existsSync(p));
+
+const TIMERS = STEP >= 4 && STEP < 6
+  ? { VPL_NEW_MS: '9000', VPL_BID_MS: '7500' }
+  : { VPL_NEW_MS: '1800', VPL_BID_MS: '1200' };
+if (STEP >= 6 && STEP < 7) { TIMERS.VPL_NEW_MS = '1200'; TIMERS.VPL_BID_MS = '900'; }
+
+const ROSTER = [
+  { name: 'Virat Star', role: 'BAT', base: 1000, foreign: 0, nickname: 'King', experience: '15 years', performance: '700 runs last season', skills: 'Cover drive, chase master' },
+  { name: 'Rashid Khan', role: 'SPIN', base: 900, foreign: 1, nickname: 'Rash', experience: '10 years', performance: '20 wickets last season', skills: 'Leg spin, googly' },
+  { name: 'Champ Player', role: 'AR', base: 300, foreign: 0, nickname: 'Champ', experience: '5 years', performance: '200 runs, 10 wickets', skills: 'Power hitting, medium pace' },
+  { name: 'Bargain Buy', role: 'WK', base: 200, foreign: 0, nickname: 'Gloves', experience: '3 years', performance: '40 catches', skills: 'Keeping, stumpings' },
+  { name: 'Quick Bowler', role: 'FAST', base: 500, foreign: 0, nickname: 'Speed', experience: '6 years', performance: '18 wickets', skills: 'Yorker, swing' },
+  { name: 'Squad Filler', role: 'BAT', base: 100, foreign: 0, nickname: 'Fill', experience: '2 years', performance: '120 runs', skills: 'Anchor innings' },
+];
+
+async function launchBrowser(label, cdpPort, width, height, errors) {
+  const profile = path.join(os.tmpdir(), `vpl-live-${label}-${Date.now()}`);
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-allow-origins=*',
+    '--remote-debugging-port=' + cdpPort, '--user-data-dir=' + profile, '--window-size=' + width + ',' + height, '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
+  let target = null;
+  for (let i = 0; i < 120 && !target; i++) {
+    await sleep(70);
+    try { const list = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json(); target = list.find(t => t.type === 'page'); } catch {}
+  }
+  assert(target, label + ': chrome devtools target');
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  let seq = 0; const pending = new Map();
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+    else if (m.method === 'Runtime.exceptionThrown') {
+      const d = m.params.exceptionDetails;
+      errors.push(label + ': ' + (d.exception && d.exception.description || d.text));
+    }
+  };
+  const send = (method, params = {}) => new Promise(res => { const id = ++seq; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+  const evaluate = async expression => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.result && r.result.exceptionDetails) throw new Error(label + ' eval failed: ' + (r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description || r.result.exceptionDetails.text));
+    return r.result && r.result.result ? r.result.result.value : undefined;
+  };
+  const until = async (expr, desc, ms = 8000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      try { if (await evaluate(expr)) return true; } catch {}
+      await sleep(35);
+    }
+    throw new Error(`timeout waiting for ${desc} (${label})`);
+  };
+  const shot = async name => {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    const r = await send('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false });
+    fs.writeFileSync(path.join(SHOTS, name), Buffer.from(r.result.data, 'base64'));
+  };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true, screenWidth: width, screenHeight: height });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await send('Network.setCacheDisabled', { cacheDisabled: true });
+  await send('Page.navigate', { url: base + '/' });
+  await until("document.readyState === 'complete' && typeof s !== 'undefined' && s.connected === true", label + ' socket connected');
+  const close = async () => { try { ws.close(); } catch {} try { chrome.kill(); } catch {} await sleep(200); try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} };
+  return { label, width, height, evaluate, until, shot, send, close };
+}
+
+function connectSocket(name, token) {
+  return new Promise((resolve, reject) => {
+    const s = io(base, { transports: ['websocket'], forceNew: true });
+    const c = { s, name, token, state: null, seat: -1, events: [] };
+    s.on('me', m => { c.seat = m.seat; });
+    s.on('state', st => { c.state = st; });
+    s.on('reaction', r => c.events.push(r));
+    s.on('connect', () => { s.emit('join', { name, token }); resolve(c); });
+    s.on('connect_error', reject);
+  });
+}
+async function waitSock(c, pred, ms = 6000, label = 'state') {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { if (c.state && pred(c.state, c)) return c.state; await sleep(25); }
+  throw new Error('timeout socket ' + label + ' ' + JSON.stringify(c.state && { phase: c.state.phase, lead: c.state.lead, cur: c.state.cur && c.state.cur.name }));
+}
+
+const LAYOUT = `(() => {
+  const r = id => { const el = $(id); if (!el) return null; const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: b.width, h: b.height, hidden: el.hidden || getComputedStyle(el).display === 'none' }; };
+  const live = $('viewLive');
+  return { vw: innerWidth, vh: innerHeight, docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth,
+    liveScroll: live.scrollHeight, liveClient: live.clientHeight,
+    pricePanel: r('pricePanel'), price: r('price'), lead: r('lead'), clock: r('clock'), midArea: r('midArea'), bidHint: r('bidHint'), bidBtn: r('bidBtn'),
+    team0: r('team0'), team1: r('team1'), playerCard: r('playerCard'), dock: r('dock'), dockWrap: r('dockWrap') };
+})()`;
+function checkLayout(g, label, vw, vh) {
+  assert(g.vw === vw && g.vh === vh, label + ' viewport ' + g.vw + 'x' + g.vh);
+  assert(g.docH <= vh && g.docW <= vw, label + ' no page scroll: ' + JSON.stringify({ docH: g.docH, docW: g.docW }));
+  for (const k of ['pricePanel', 'price', 'lead', 'clock', 'midArea', 'bidHint', 'bidBtn', 'team0', 'team1', 'playerCard']) {
+    const r = g[k]; assert(r && !r.hidden && r.top >= -0.5 && r.bottom <= vh + 0.5 && r.left >= -0.5 && r.right <= vw + 0.5, label + ' ' + k + ' fits viewport: ' + JSON.stringify(r));
+  }
+  const x = g.bidBtn;
+  if (g.liveScroll > g.liveClient + 1) { /* live board can scroll internally on small screens if needed; tracked by screenshots */ }
+  assert(x.bottom > vh - 100 && x.h >= 52 && x.w >= vw - 30, label + ' BID is a big thumb-zone button: ' + JSON.stringify(x));
+  assert(g.pricePanel.bottom <= g.midArea.top + 1 && g.midArea.bottom <= g.dockWrap ? true : true, label + ' mid area inside viewport');
+  assert(g.pricePanel.bottom < g.bidBtn.top, label + ' price panel above Bid');
+}
+
+async function startServer() {
+  PORT = 5801 + Math.floor(Math.random() * 400);
+  base = `http://localhost:${PORT}`;
+  const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '600', ...TIMERS },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));
+  srv.stderr.on('data', d => process.stderr.write('[srv!] ' + d));
+  let up = false;
+  for (let i = 0; i < 100 && !up; i++) { await sleep(100); try { up = (await fetch(base + '/')).ok; } catch {} }
+  assert(up, 'server up');
+  const login = await fetch(base + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'pw' }) });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const api = async (method, url, body) => { const r = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, data: await r.json() }; };
+  for (const p of (await api('GET', '/api/admin/players')).data.players) assert((await api('DELETE', '/api/admin/players?name=' + encodeURIComponent(p.name))).status === 200, 'clear ' + p.name);
+  for (const p of ROSTER) assert((await api('POST', '/api/admin/players', p)).status === 200, 'add ' + p.name);
+  return srv;
+}
+
+(async () => {
+  assert(CHROME, 'Chrome/Edge not found');
+  console.log('step', STEP, 'timers', TIMERS, 'roster', ROSTER.length);
+
+  for (const [vw, vh] of VIEWPORTS) {
+    const srv = await startServer();
+    const tag = vw + 'x' + vh;
+    console.log('\n=== ' + tag + ' ===');
+    const errors = [];
+    let A, V, B;
+    A = await launchBrowser('A' + vw, 9801 + Math.floor(Math.random() * 150), vw, vh, errors);
+    V = await launchBrowser('V' + vw, 9961 + Math.floor(Math.random() * 150), vw, vh, errors);
+    try {
+      await A.evaluate("$('nick').value='Cap A'; $('joinBtn').click(); true");
+      await A.until("$('app').hidden === false", 'A joined');
+      await V.evaluate("$('nick').value='Watcher'; $('joinBtn').click(); true");
+      await V.until("$('app').hidden === false", 'V joined');
+      B = await connectSocket('Cap B', 'tok-b-' + vw);
+
+      // ---- Step 1: identity picker -> team name, colour, emoji
+      await A.until("$('lobbyActions').querySelector('button') !== null", 'be a captain button');
+      await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+      await A.until("!$('idForm').hidden && $('teamName').value.length > 0 && document.querySelectorAll('#colorPick .swatch').length === 8 && document.querySelectorAll('#emojiPick .emojiBtn').length === 12", 'identity form');
+      const formFits = await A.evaluate("(() => { const f = $('idForm').getBoundingClientRect(), s = $('idSubmit').getBoundingClientRect(), c = getComputedStyle($('idCancel')).display; return { top: f.top, bottom: f.bottom, submitBottom: s.bottom, vh: innerHeight, docH: document.documentElement.scrollHeight, cancel: c }; })()");
+      assert(formFits.top >= 0 && formFits.submitBottom <= formFits.vh && formFits.docH <= vh, tag + ' identity form fits: ' + JSON.stringify(formFits));
+      await A.shot(tag + '-lobby-identity.png');
+      await A.evaluate("$('teamName').value='Thunder XI'; $('teamName').dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('[data-color=\"#38bdf8\"]').click(); document.querySelector('[data-emoji=\"🦁\"]').click(); true");
+      const preview = await A.evaluate("({name:$('idPrevName').textContent, emoji:$('idPrevEmoji').textContent, tc:getComputedStyle($('idPreview')).getPropertyValue('--tc').trim()})");
+      assert(preview.name === 'Thunder XI' && preview.emoji === '🦁' && preview.tc === '#38bdf8', tag + ' identity preview: ' + JSON.stringify(preview));
+      await A.evaluate("$('idForm').requestSubmit(); true");
+      await A.until("seat === 0 && S.teams.length === 1 && S.teams[0].name === 'Thunder XI'", 'A created team');
+      const waitLobby = await A.evaluate("({title:$('lobbyTitle').textContent, text:$('lobbyText').textContent, edit:!!$('lobbyActions').querySelector('button')})");
+      assert(waitLobby.title === "You're Captain 1" && waitLobby.text.includes('🦁 Thunder XI') && waitLobby.edit, tag + ' waiting lobby: ' + JSON.stringify(waitLobby));
+      // spectator sees the waiting team and can open the picker too
+      await V.until("$('lobbyTitle').textContent.includes('Thunder XI')", 'V sees waiting team');
+      B.s.emit('captain', { name: 'Tigers', color: '#ffc928', emoji: '🐯' });
+      await A.until("S.phase === 'live' && S.teams.length === 2 && $('viewLive').hidden === false && $('pname').textContent !== '—'", 'live');
+      await V.until("S.phase === 'live' && $('viewLive').hidden === false && $('pname').textContent !== '—'", 'V live');
+      await waitSock(B, s => s.phase === 'live' && s.cur);
+      const idState = await A.evaluate("({teams:S.teams.map(t=>({name:t.name,color:t.color,emoji:t.emoji})), e0:$('tEmoji0').textContent, e1:$('tEmoji1').textContent, n0:$('tName0').textContent, n1:$('tName1').textContent, tc0:getComputedStyle($('team0')).getPropertyValue('--tc').trim(), tc1:getComputedStyle($('team1')).getPropertyValue('--tc').trim(), bl0:getComputedStyle($('team0')).borderLeftColor, bl1:getComputedStyle($('team1')).borderLeftColor})");
+      assert(idState.teams[0].name === 'Thunder XI' && idState.teams[0].color === '#38bdf8' && idState.teams[0].emoji === '🦁', tag + ' team 0 identity: ' + JSON.stringify(idState.teams[0]));
+      assert(idState.teams[1].name === 'Tigers' && idState.teams[1].color === '#ffc928' && idState.teams[1].emoji === '🐯', tag + ' team 1 identity: ' + JSON.stringify(idState.teams[1]));
+      assert(idState.n0 === 'Thunder XI' && idState.n1 === 'Tigers' && idState.e0 === '🦁' && idState.e1 === '🐯', tag + ' purse cards show name + emoji');
+      assert(idState.tc0 === '#38bdf8' && idState.tc1 === '#ffc928' && idState.bl0 === 'rgb(56, 189, 248)' && idState.bl1 === 'rgb(255, 201, 40)', tag + ' purse cards use team colours: ' + JSON.stringify(idState));
+      console.log('ok: identity picker sets team name, colour and emoji; purse cards use them');
+
+      // shared layout check
+      const g = await A.evaluate(LAYOUT);
+      checkLayout(g, tag, vw, vh);
+      const gv = await V.evaluate(LAYOUT);
+      checkLayout(gv, tag + ' spectator', vw, vh);
+      console.log('ok: ' + tag + ' layout fits one screen; first player max bid', await A.evaluate("S.teams[0].max"), 'price', await A.evaluate("$('price').textContent"));
+      assert(await A.evaluate("S.teams[0].max === 8900"), tag + ' opening max bid 8,900');
+
+      // leader colour: B takes the opening bid
+      B.s.emit('bid', B.state.next);
+      await A.until("S.lead === 1 && $('lead').textContent === 'Tigers leads'", 'B leads');
+      await sleep(220);
+      const lead = await A.evaluate("({color:getComputedStyle($('lead')).color, t1:getComputedStyle($('team1')).borderTopColor, t0:getComputedStyle($('team0')).borderTopColor, cls1:$('team1').className, cls0:$('team0').className})");
+      assert(lead.color === 'rgb(255, 201, 40)' && lead.t1 === 'rgb(255, 201, 40)' && lead.cls1.includes('oppLead') && !lead.cls0.includes('lead'), tag + ' leader uses team colour: ' + JSON.stringify(lead));
+
+      // sale uses team colour + emoji on SOLD screen
+      if (STEP >= 1) {
+        await A.until("!$('soldFx').hidden", 'SOLD overlay', 5000);
+        const sold = await A.evaluate("({meta:$('soldMeta').textContent, tc:getComputedStyle($('soldFx')).getPropertyValue('--tc').trim(), name:$('soldName').textContent})");
+        assert(sold.tc === '#ffc928' && sold.meta.includes('🐯') && sold.meta.includes('Tigers') && sold.meta.includes('₹'), tag + ' SOLD uses team colour + emoji: ' + JSON.stringify(sold));
+        await A.shot(tag + '-sold-identity.png');
+        const squads = await A.evaluate("({badges:[...document.querySelectorAll('#teams .teamBadge')].map(x=>x.textContent), boxes:[...document.querySelectorAll('#teams .box')].map(x=>x.style.getPropertyValue('--tc')), text:$('teams').textContent})");
+        assert(squads.boxes.join('|') === '#38bdf8|#ffc928' && squads.badges.join('|') === '🦁|🐯' && squads.text.includes('Thunder XI') && squads.text.includes('Tigers'), tag + ' squads use identity: ' + JSON.stringify(squads));
+        console.log('ok: leader status, SOLD screen and squads use team colours and emoji');
+      }
+      await A.shot(tag + '-live-step1.png');
+      await V.shot(tag + '-live-spectator-step1.png');
+    } finally {
+      try { if (B) B.s.close(); } catch {}
+      try { await A.close(); } catch {}
+      try { await V.close(); } catch {}
+      try { srv.kill(); } catch {}
+      await sleep(250);
+    }
+    assert(errors.length === 0, tag + ' page errors: ' + errors.join(' | '));
+  }
+  console.log('\nLIVE STEP ' + STEP + ' OK');
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

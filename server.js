@@ -19,9 +19,17 @@ const CANCEL_MS = +process.env.VPL_CANCEL_MS || 300000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const ADMIN_TTL = 8 * 3600e3;
 const ADMIN_SECRET = crypto.randomBytes(32);
+// Team identity choices. The first two are the default colours for Captain 1 and 2.
+const COLORS = ['#2ee08b', '#ff7070', '#38bdf8', '#ffc928', '#a78bfa', '#fb923c', '#f472b6', '#f8fafc'];
+const EMOJIS = ['🦁', '🐯', '🦈', '🐉', '🦅', '🔥', '⚡', '👑', '🚀', '🐺', '🦊', '🏏'];
+const cleanName = (v, fallback) => { const n = String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, 20); return n || fallback; };
+const teamIdentity = (id, i, fallbackName) => {
+  const x = id && typeof id === 'object' ? id : {};
+  return { name: cleanName(x.name, fallbackName), color: COLORS.includes(x.color) ? x.color : COLORS[i % COLORS.length], emoji: EMOJIS.includes(x.emoji) ? x.emoji : EMOJIS[i % 2] };
+};
 const chat = [];
 let A, timer, dropTimer;
-const fresh = () => ({ phase: 'lobby', teams: [], queue: [], unsold: [], round: 1, cur: null, price: 0, lead: null, paused: null, left: 0, end: 0, pauseEnd: 0, duration: 0 });
+const fresh = () => ({ phase: 'lobby', teams: [], queue: [], unsold: [], round: 1, cur: null, price: 0, lead: null, paused: null, left: 0, end: 0, pauseEnd: 0, duration: 0, bids: 0, soldLog: [] });
 A = fresh();
 
 const inc = p => p <= 200 ? 10 : p <= 500 ? 25 : p <= 1000 ? 50 : p <= 2000 ? 100 : p <= 5000 ? 200 : 500;
@@ -65,7 +73,7 @@ function view() {
         else if (next > maxBid(t, A.cur)) why = 'reserve';
         else if (!can) why = 'limit';
       }
-      return { name: t.name, online: t.online, pauses: t.pauses, squad: t.squad.map(pub), budget: BUDGET - spent(t),
+      return { name: t.name, cap: t.cap || t.name, color: t.color || COLORS[i], emoji: t.emoji || EMOJIS[i % 2], online: t.online, pauses: t.pauses, squad: t.squad.map(pub), budget: BUDGET - spent(t),
         max: A.cur ? Math.max(0, maxBid(t, A.cur)) : Math.max(0, BUDGET - spent(t)),
         can, why, squadCount: t.squad.length, foreignCount, need: Math.max(0, MIN - t.squad.length), slots: Math.max(0, MAX - t.squad.length),
         pickable: A.phase === 'pick' && t.squad.length < MIN ? A.unsold.filter(p => fits(t, p, p.base)).map(p => p.name) : [],
@@ -94,13 +102,13 @@ function sell() {
     const tm = A.teams[A.lead];
     tm.squad.push({ ...A.cur, price: A.price });
     say('VPL', `SOLD! ${A.cur.name} to ${tm.name} for ₹${A.price}`);
-    io.emit('sold', { name: A.cur.name, team: tm.name, price: A.price });
+    io.emit('sold', { name: A.cur.name, team: tm.name, teamIndex: A.lead, color: tm.color, emoji: tm.emoji, price: A.price });
   }
   next();
 }
 let saving = Promise.resolve();
 function recordAuction() {
-  const summary = { round: A.round, teams: A.teams.map(t => ({ name: t.name, spent: spent(t), remaining: BUDGET - spent(t), squad: t.squad.map(pub) })), unsold: A.unsold.map(p => p.name) };
+  const summary = { round: A.round, teams: A.teams.map(t => ({ name: t.name, cap: t.cap || t.name, color: t.color || '', emoji: t.emoji || '', spent: spent(t), remaining: BUDGET - spent(t), squad: t.squad.map(pub) })), unsold: A.unsold.map(p => p.name) };
   saving = (async () => {
     try { await store.saveAuction(summary); }
     catch (e) { console.error('Could not save finished auction:', e.message); }
@@ -152,9 +160,10 @@ io.on('connection', s => {
     else s.emit('me', { seat: -1 });
     s.emit('history', chat); push();
   });
-  s.on('captain', () => {
+  s.on('captain', id => {
     if (!me || A.phase !== 'lobby' || seat() >= 0 || A.teams.length >= 2) return;
-    A.teams.push({ name: me.name, token: me.token, online: true, pauses: 2, squad: [] });
+    const x = teamIdentity(id, A.teams.length, me.name);
+    A.teams.push({ name: x.name, cap: me.name, color: x.color, emoji: x.emoji, token: me.token, online: true, pauses: 2, squad: [], since: 0 });
     s.emit('me', { seat: A.teams.length - 1 });
     if (A.teams.length === 2) {
       const caps = A.teams.map(t => t.name.toLowerCase());
@@ -162,6 +171,14 @@ io.on('connection', s => {
       A.queue = order(store.list().filter(p => !caps.includes(p.name.toLowerCase())));
       A.phase = 'live'; next();
     } else push();
+  });
+  // A waiting captain can still change team name, colour or emoji while the lobby is open.
+  s.on('identity', id => {
+    const i = seat();
+    if (!me || i < 0 || A.phase !== 'lobby' || A.teams.length >= 2) return;
+    const x = teamIdentity(id, i, me.name);
+    Object.assign(A.teams[i], { name: x.name, color: x.color, emoji: x.emoji });
+    push();
   });
   s.on('bid', (price, ack) => {
     const done = r => { if (typeof ack === 'function') ack(r); };

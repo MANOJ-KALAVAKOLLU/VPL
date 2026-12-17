@@ -170,6 +170,9 @@ async function geometry(page) {
     await sleep(150);
     await A.until("$('lobbyActions').querySelector('button') !== null", 'A can be captain');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("!$('idForm').hidden", 'identity form');
+    await A.evaluate("$('idForm').requestSubmit(); true");
+    await A.until("seat === 0 && S.teams.length === 1", 'A is captain');
     await sleep(150);
     Bsock.s.emit('captain');
     await A.until("$('viewLive').hidden === false && $('pname').textContent !== '—' && typeof S !== 'undefined' && S.phase === 'live'", 'auction live');
@@ -358,7 +361,7 @@ async function geometry(page) {
           await sleep(200); // let the border transition finish
           const cur = await A.evaluate(INFO);
           if (cur.phase === 'live' && cur.lead === 1 && cur.hint.startsWith('Opponent leading')) {
-            assert(cur.t1.cls.includes('oppLead') && !cur.t1.cls.includes('lead') && cur.t1.border === 'rgb(138, 75, 75)' && cur.t1.border !== GREEN, 'opponent leading: red outline, not green highlight: ' + JSON.stringify(cur.t1));
+            assert(cur.t1.cls.includes('oppLead') && !cur.t1.cls.includes('lead') && cur.t1.border === RED && cur.t1.border !== GREEN, 'opponent leading: team-colour outline, not green highlight: ' + JSON.stringify(cur.t1));
             assert(!cur.t0.cls.includes('lead') && !cur.t0.cls.includes('oppLead') && cur.t0.border !== GREEN, 'opponent leading: own card has no green highlight: ' + JSON.stringify(cur.t0));
             assert(cur.leadColor === RED && cur.leadCls === 'lead bad' && cur.leadText === 'Cap B leads', 'price card leader text is red when opponent leads');
             assert(cur.btnDisabled === false && cur.hintCls === 'bidHint bad', 'opponent leading: Bid enabled with non-green hint');
@@ -484,6 +487,9 @@ async function geometry(page) {
     }
     await A.until("$('lobbyActions').querySelector('button') !== null", 'A can captain again');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("!$('idForm').hidden", 'identity form again');
+    await A.evaluate("$('idForm').requestSubmit(); true");
+    await A.until("seat === 0 && S.teams.length === 1", 'A captain again');
     await sleep(150);
     Bsock.s.emit('captain');
     await A.until("typeof S !== 'undefined' && S.phase === 'live' && S.teams.length === 2 && seat === 0", 'second auction live');

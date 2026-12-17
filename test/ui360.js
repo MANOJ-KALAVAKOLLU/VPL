@@ -139,6 +139,8 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     Bsock = await connectSocket('Cap B', 'tok-ui-cap-b');
     await A.until("!$('lobbyActions').querySelector('button') && false || $('lobbyActions').querySelector('button') !== null", 'lobby captain button', 4000);
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("!$('idForm').hidden", 'identity form');
+    await A.evaluate("$('idForm').requestSubmit(); true");
     await waitSock(Bsock, s => s.teams.length === 1, 4000, 'A is captain');
     Bsock.s.emit('captain');
     await A.until("$('viewLive').hidden === false && $('pname').textContent !== '—'", 'auction live', 5000);
@@ -322,6 +324,8 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     await waitSock(Bsock, s => s.teams.length === 1, 3000, 'B captain again');
     await A.until("$('lobbyActions').querySelector('button') !== null", 'A can be captain again', 3000);
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("!$('idForm').hidden", 'identity form again', 3000);
+    await A.evaluate("$('idForm').requestSubmit(); true");
     await A.until("$('viewLive').hidden === false && $('pname').textContent !== '—'", 'new auction live', 5000);
     const newAuction = await A.evaluate("({logKids:$('log').children.length, chatDotHidden:$('chatDot').hidden, sheetHidden:$('sheet').hidden, phaseLive:$('viewLive').hidden === false})");
     assert(newAuction.logKids === 0 && newAuction.chatDotHidden === true && newAuction.phaseLive === true, 'chat stays clear on new auction start: ' + JSON.stringify(newAuction));
