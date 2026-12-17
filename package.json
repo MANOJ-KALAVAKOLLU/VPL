@@ -1,0 +1,1 @@
+{"name":"vpl","version":"1.0.0","scripts":{"start":"node server.js"},"engines":{"node":">=18"},"dependencies":{"express":"^4.21.0","pg":"^8.23.1","socket.io":"^4.8.0"},"devDependencies":{"socket.io-client":"^4.8.4"}}

@@ -1,0 +1,721 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>VPL — Live Auction</title>
+<meta name="description" content="Vellampalli Premier League — live two-captain cricket auction">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VPL">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<style>
+:root{--bg:#07150f;--panel:#0d2b20;--card:#123a2b;--line:#245943;--text:#f4fff9;--muted:#9dc4b3;--gold:#ffc928;--green:#2ee08b;--red:#ff7070;--danger:#ff5c5c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{overscroll-behavior:none}
+button{font:inherit;cursor:pointer;min-height:48px}
+button:disabled{cursor:default}
+input{font:inherit;color:var(--text)}
+.srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.join{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));background:radial-gradient(circle at 50% 12%,#16523c 0,#07150f 64%)}
+.joinCard{width:100%;max-width:340px;text-align:center}
+.logo{font-size:56px;font-weight:900;letter-spacing:3px;line-height:1;color:var(--gold);text-shadow:0 4px 0 rgba(0,0,0,.3)}
+.joinCard h1{font-size:23px;line-height:1.15;margin:12px 0 6px;color:#fff}
+.joinCard p{font-size:14px;line-height:1.35;margin:0 0 20px;color:var(--muted)}
+.joinCard input{width:100%;height:52px;padding:0 14px;border-radius:12px;border:1px solid #4a7c66;background:#0b241b;color:#fff;font-size:16px;outline:none}
+.joinCard input:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,201,40,.25)}
+.primaryBtn{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--gold);color:#10241c;font-size:18px;font-weight:800;margin-top:10px}
+#app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top)}
+.topbar{flex:none;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 calc(12px + env(safe-area-inset-left));border-bottom:1px solid #14382a;background:var(--bg)}
+.brandWrap{display:flex;align-items:baseline;gap:8px;min-width:0}
+.brand{font-size:17px;font-weight:900;letter-spacing:1.2px;color:var(--gold)}
+.roundInfo{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topActions{display:flex;align-items:center;gap:2px;flex:none}
+.conn{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:var(--green);padding:0 3px;white-space:nowrap}
+.conn:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.conn.off{color:var(--gold)}
+.iconBtn{width:48px;height:48px;min-height:48px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:10px;color:#dceee5;padding:0}
+.iconBtn:active{background:var(--card)}
+.stage{flex:1;min-height:0;overflow:hidden;padding:6px calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));display:flex}
+.view{flex:1;min-width:0;min-height:0}
+.live{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0;overflow:hidden}
+.teamsStrip{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
+.teamCard{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:5px 8px;min-width:0;transition:border-color .15s,box-shadow .15s}
+.teamCard.me{background:#0e3226}
+.teamCard.lead{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.teamCard.oppLead{border-color:#8a4b4b;box-shadow:inset 0 0 0 1px rgba(255,112,112,.5)}
+.teamTop{display:flex;align-items:center;gap:4px;min-width:0}
+.tName{font-size:12.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.teamCard.lead .tName{color:var(--green)}
+.youTag{font-size:8px;font-weight:900;letter-spacing:.5px;color:#10241c;background:var(--green);border-radius:4px;padding:1px 4px;flex:none}
+.offTag{font-size:8px;font-weight:800;color:var(--red);flex:none}
+.purseRow{display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin-top:1px;min-width:0}
+.purse{font-size:20px;font-weight:900;color:var(--gold);line-height:1.1;letter-spacing:-.3px;white-space:nowrap}
+.maxBid{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.squadRow{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:1px;font-size:11px;font-weight:700;color:#c9e7da;white-space:nowrap}
+.squadRow span{overflow:hidden;text-overflow:ellipsis}
+.playerCard{flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px 8px;color:var(--text);min-height:0;overflow:hidden}
+.pname{color:#fff;font-size:clamp(24px,7.8vw,30px);font-weight:800;line-height:1.08;letter-spacing:.1px;overflow-wrap:anywhere}
+.badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.badge{background:#1d5a45;color:#ffe08a;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:800;line-height:1.4}
+.badge.base{background:#244b3b;color:#fff}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:6px 0 0;padding:0}
+.fact{min-width:0}
+.fact dt{margin:0;font-size:9.5px;line-height:1.1;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#8fb8a6}
+.fact dd{margin:1px 0 0;font-size:12px;line-height:1.25;color:#e6f5ee;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.pricePanel{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px 10px 7px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 10px;position:relative;overflow:hidden}
+.price{font-size:clamp(34px,11vw,42px);font-weight:900;line-height:1;color:var(--gold);letter-spacing:-1px;white-space:nowrap}
+.priceMeta{text-align:right;min-width:0}
+.lead{font-size:13px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dceee5}
+.lead.good{color:var(--green)}
+.lead.bad{color:var(--red)}
+.clock{font-size:13px;font-weight:800;color:#dceee5;margin-top:1px;white-space:nowrap}
+.timerTrack{grid-column:1/-1;height:7px;margin-top:4px;border-radius:99px;background:#123a2b;overflow:hidden}
+.timerFill{height:100%;width:100%;border-radius:99px;background:var(--gold);transition:width .2s linear}
+.pricePanel.call .timerFill{background:#ff9f1a}
+.pricePanel.twice .timerFill{background:var(--danger)}
+.pricePanel.twice .clock{color:#ff9a9a}
+.live.outbid .pricePanel{animation:outbidFlash .55s ease-out}
+@keyframes outbidFlash{0%{background:#6b1d24;border-color:var(--danger)}100%{background:var(--panel);border-color:var(--line)}}
+.liveBottom{flex:none;display:flex;align-items:center;gap:6px;min-height:48px;position:relative;justify-content:flex-end}
+#viewLive .liveBottom{justify-content:flex-start}
+.midArea{flex:1;min-height:0;display:flex;align-items:flex-start;gap:6px;position:relative}
+.feed{flex:1;align-self:stretch;min-width:0;min-height:48px;display:flex;flex-direction:column;background:#0b241b;border:1px solid #173d2d;border-radius:10px;padding:5px 8px 6px;color:#dceee5;text-align:left;overflow:hidden}
+.feed:active{background:#143a2b}
+.feedHead{flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:9px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#7fae99;margin-bottom:2px}
+.feedOpen{color:#b8d8c9;white-space:nowrap}
+.feedLines{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;overflow:hidden}
+.feedLine{display:block;font-size:11.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feedLine b{color:#ffd75e;font-weight:800}
+.feedLine.sale{color:#fff}
+.feedLine.sale b{color:var(--gold)}
+.feedEmpty{display:block;font-size:11px;line-height:1.3;color:var(--muted)}
+.controls{flex:none;display:flex;align-items:center;gap:5px}
+.outlineBtn{min-height:48px;padding:0 11px;border-radius:10px;border:1.5px solid #5a8f78;background:transparent;color:#e9fff5;font-size:12.5px;font-weight:800;white-space:nowrap}
+.outlineBtn:active{background:#143a2b}
+.outlineBtn.gold{border-color:var(--gold);color:var(--gold)}
+.outlineBtn.danger{border-color:#a95b5b;color:#ffb0b0}
+.outlineBtn:disabled{opacity:.45}
+.pauseConfirm{position:absolute;right:0;top:0;z-index:5;display:flex;align-items:center;gap:5px;padding:3px 4px 3px 9px;border-radius:12px;background:#0a2118;border:1px solid var(--gold);box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
+.pauseConfirm>span{font-size:12px;font-weight:800;color:var(--gold);padding-left:2px}
+.pauseConfirm .outlineBtn{min-height:48px;padding:0 12px}
+.lobbyCard,.doneCard{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 16px;gap:8px;overflow:hidden}
+.lobbyMark,.doneMark{font-size:42px;line-height:1}
+.lobbyCard h2,.doneCard h2{font-size:24px;margin:0;color:#fff;line-height:1.1}
+.lobbyCard p,.doneCard p{margin:0;font-size:14px;line-height:1.35;color:var(--muted);max-width:300px}
+.lobbyActions{width:100%;max-width:300px;margin-top:4px}
+.pick{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
+.pickHead{flex:none;padding:2px 2px 0}
+.pickHead h2{margin:0;font-size:20px;color:#fff}
+.pickInfo{margin:2px 0 0;font-size:12.5px;line-height:1.25;color:var(--muted)}
+.pickList{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:5px;padding:2px 0}
+.pickBtn{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:#fff;font-size:14px;font-weight:700;text-align:left;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pickBtn span{font-size:11px;color:var(--muted);font-weight:600}
+.pickBtn:disabled{opacity:.4}
+.dockWrap{flex:none;position:relative;z-index:20}
+.sheet{position:absolute;left:0;right:0;bottom:100%;height:min(44dvh,300px);display:flex;flex-direction:column;overflow:hidden;background:#0b241b;border-top:1px solid #2a5a45;border-radius:16px 16px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.5)}
+.sheetGrip{flex:none;height:10px;position:relative}
+.sheetGrip:after{content:"";position:absolute;top:4px;left:50%;width:36px;height:4px;border-radius:99px;background:#3d6b58;transform:translateX(-50%)}
+.sheetBody{position:relative;flex:1;min-height:0;overflow:hidden}
+.pane{position:absolute;inset:0;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 10px 10px}
+.pane.active{display:block}
+#paneChat.active{display:flex;flex-direction:column;gap:6px;overflow:hidden;padding:0 10px 8px}
+.log{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:3px;padding-right:2px}
+.logLine{font-size:12.5px;line-height:1.25;color:#dceee5;overflow-wrap:anywhere}
+.logLine b{color:#ffd75e}
+.logEmpty{font-size:13px;color:var(--muted);padding:6px 0}
+.chatForm{display:flex;gap:6px;flex:none}
+.chatForm input{flex:1;min-width:0;height:48px;padding:0 12px;border-radius:10px;border:1px solid #3f715b;background:#0e3024;color:#fff;font-size:16px;outline:none}
+.chatForm input:focus{border-color:var(--gold)}
+.sendBtn{min-height:48px;padding:0 14px;border:0;border-radius:10px;background:var(--gold);color:#10241c;font-size:13px;font-weight:800}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.box:last-child{margin-bottom:0}
+.squadHead{display:flex;align-items:center;gap:5px;font-size:14px;color:#fff}
+.tag{font-size:8px;font-weight:900;letter-spacing:.5px;color:#10241c;background:var(--green);border-radius:4px;padding:1px 4px}
+.squadStats{font-size:11px;line-height:1.3;color:var(--muted);margin-top:2px}
+.roleGroup{font-size:11px;font-weight:800;color:#ffd75e;margin-top:5px}
+.squadLine{font-size:12.5px;line-height:1.35;color:#e6f5ee;display:flex;justify-content:space-between;gap:8px}
+.squadLine span:last-child{color:var(--gold);white-space:nowrap}
+.shareBtn{width:100%;min-height:48px;margin-top:8px;border:1px solid #5a8f78;border-radius:10px;background:transparent;color:#e9fff5;font-size:13px;font-weight:800}
+.unsoldRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid #1d4635;font-size:13px;color:#e6f5ee}
+.unsoldRow:last-child{border-bottom:0}
+.unsoldRow span{font-size:11px;color:var(--muted);white-space:nowrap}
+.muted{color:var(--muted);font-size:13px}
+.dock{background:#0a2118;border-top:1px solid var(--line)}
+.tabs{display:flex;height:48px}
+.tab{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;background:transparent;border:0;border-bottom:2px solid transparent;color:var(--muted);font-size:12.5px;font-weight:800}
+.tab[aria-selected=true]{color:var(--gold);border-bottom-color:var(--gold)}
+.tabCount{font-size:9.5px;line-height:1.5;min-width:16px;padding:0 4px;border-radius:99px;background:#1a4636;color:#dceee5;text-align:center}
+.chatDot{width:7px;height:7px;border-radius:50%;background:var(--danger)}
+.bidArea{padding:0 10px calc(8px + env(safe-area-inset-bottom))}
+.bidHint{height:18px;line-height:18px;font-size:11.5px;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.bidHint.good{color:var(--green)}
+.bidHint.bad{color:var(--red)}
+.bidHint.warn{color:var(--gold)}
+.bidBtn{width:100%;height:64px;border:0;border-radius:14px;background:var(--gold);color:#10241c;font-size:24px;font-weight:900;letter-spacing:.2px;display:flex;align-items:center;justify-content:center}
+.bidBtn:active{filter:brightness(.95)}
+.bidBtn:disabled{background:#1b3d2e;color:#87ab99;border:1px solid #2c5a46}
+.bidBtn.pending{opacity:.7}
+#soldFx{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,12,8,.72);pointer-events:none}
+#soldFx[hidden]{display:none}
+.soldbox{text-align:center;transform:rotate(-4deg)}
+.stamp{font-size:clamp(54px,18vw,96px);font-weight:900;letter-spacing:2px;color:#f5b700;border:6px solid #f5b700;border-radius:14px;padding:2px 16px;background:rgba(7,26,20,.9);text-shadow:0 4px 0 rgba(0,0,0,.35);box-shadow:0 8px 30px rgba(0,0,0,.45)}
+.soldname{font-size:26px;font-weight:800;margin-top:14px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.55)}
+.soldmeta{font-size:18px;color:#ffe08a;margin-top:4px;text-shadow:0 2px 6px rgba(0,0,0,.55)}
+#soldFx.show{animation:fadeIn .25s ease-out both}
+#soldFx.show .stamp{animation:stampIn .6s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes stampIn{0%{transform:scale(.2) rotate(-25deg);opacity:0}60%{transform:scale(1.15) rotate(3deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+#toast{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:90vw;padding:10px 16px;border-radius:999px;background:#10241c;color:#fff;font-size:13px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+#toast[hidden]{display:none}
+@media (max-width:340px){
+  .teamCard{padding:5px 7px}
+  .purse{font-size:18.5px}
+  .maxBid{font-size:10px}
+  .tName{font-size:12px}
+  .tab{font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style></head><body>
+<div id="join" class="join">
+  <div class="joinCard">
+    <div class="logo">VPL</div>
+    <h1>Vellampalli Premier League</h1>
+    <p>Two captains. One auction. Every bid counts.</p>
+    <label class="srOnly" for="nick">Your nickname</label>
+    <input id="nick" maxlength="20" placeholder="Your nickname" autocomplete="nickname">
+    <button id="joinBtn" class="primaryBtn" type="button">Enter the auction</button>
+  </div>
+</div>
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="brandWrap"><span class="brand">VPL</span><span id="roundInfo" class="roundInfo"></span></div>
+    <div class="topActions">
+      <span id="conn" class="conn off">Connecting…</span>
+      <button id="installBtn" class="iconBtn" type="button" aria-label="Install app" title="Install app">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+      </button>
+    </div>
+  </header>
+  <main id="stage" class="stage">
+    <section id="viewLobby" class="view" hidden>
+      <div class="lobbyCard">
+        <div class="lobbyMark">🏏</div>
+        <h2 id="lobbyTitle">Waiting for captains</h2>
+        <p id="lobbyText">Join as a captain or watch the auction.</p>
+        <div id="lobbyActions" class="lobbyActions"></div>
+      </div>
+    </section>
+    <section id="viewLive" class="view live" hidden>
+      <div class="teamsStrip">
+        <div id="team0" class="teamCard">
+          <div class="teamTop"><span id="tName0" class="tName">—</span><span id="tYou0" class="youTag" hidden>YOU</span><span id="tOff0" class="offTag" hidden>offline</span></div>
+          <div class="purseRow"><span id="tPurse0" class="purse">₹0</span><span id="tMax0" class="maxBid">Max ₹0</span></div>
+          <div class="squadRow"><span id="tSquad0">Squad 0/15</span><span id="tNeed0">Need 12</span></div>
+        </div>
+        <div id="team1" class="teamCard">
+          <div class="teamTop"><span id="tName1" class="tName">—</span><span id="tYou1" class="youTag" hidden>YOU</span><span id="tOff1" class="offTag" hidden>offline</span></div>
+          <div class="purseRow"><span id="tPurse1" class="purse">₹0</span><span id="tMax1" class="maxBid">Max ₹0</span></div>
+          <div class="squadRow"><span id="tSquad1">Squad 0/15</span><span id="tNeed1">Need 12</span></div>
+        </div>
+      </div>
+      <section class="playerCard card">
+        <div id="pname" class="pname">—</div>
+        <div id="badges" class="badges"></div>
+        <dl id="facts" class="facts" hidden></dl>
+      </section>
+      <section id="pricePanel" class="pricePanel">
+        <div id="price" class="price">₹0</div>
+        <div class="priceMeta"><div id="lead" class="lead">No bids yet</div><div id="clock" class="clock">—</div></div>
+        <div class="timerTrack"><div id="timerFill" class="timerFill"></div></div>
+      </section>
+      <div id="midArea" class="midArea">
+        <button id="activityFeed" class="feed" type="button" aria-label="Recent chat and sales — open Chat">
+          <span class="feedHead"><span>Chat &amp; sales</span><span class="feedOpen">Open ›</span></span>
+          <span id="feedLines" class="feedLines"></span>
+        </button>
+        <div id="liveControls" class="controls">
+          <button id="pauseBtn" class="outlineBtn" type="button" hidden>Pause</button>
+          <button id="resumeBtn" class="outlineBtn" type="button" hidden>Resume</button>
+          <button id="cancelBtn" class="outlineBtn danger" type="button" hidden>Cancel</button>
+          <div id="pauseConfirm" class="pauseConfirm" hidden>
+            <span>Pause?</span>
+            <button id="pauseYes" class="outlineBtn gold" type="button">Confirm</button>
+            <button id="pauseNo" class="outlineBtn" type="button">No</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="viewPick" class="view pick" hidden>
+      <div class="pickHead"><h2>Pick a player</h2><p id="pickInfo" class="pickInfo"></p></div>
+      <div id="pickList" class="pickList"></div>
+      <div class="liveBottom"><button id="pickCancel" class="outlineBtn danger" type="button" hidden>Cancel</button></div>
+    </section>
+    <section id="viewDone" class="view" hidden>
+      <div class="doneCard">
+        <div class="doneMark">🏆</div>
+        <h2>Auction complete</h2>
+        <p id="doneText"></p>
+        <button class="primaryBtn" type="button" onclick="shareSummary()">Share full summary</button>
+        <button id="newAuctionBtn" class="outlineBtn" type="button" hidden>Start a new auction</button>
+      </div>
+    </section>
+  </main>
+  <div id="dockWrap" class="dockWrap">
+    <section id="sheet" class="sheet" hidden aria-label="Auction details">
+      <div class="sheetGrip" aria-hidden="true"></div>
+      <div class="sheetBody">
+        <div id="paneSquads" class="pane" data-pane="squads"><div id="teams"></div></div>
+        <div id="paneUnsold" class="pane" data-pane="unsold"><div id="unsoldList"></div></div>
+        <div id="paneChat" class="pane" data-pane="chat">
+          <div id="log" class="log"></div>
+          <form id="chatForm" class="chatForm"><input id="msg" maxlength="200" placeholder="Tease someone…" autocomplete="off"><button id="sendBtn" class="sendBtn" type="submit">Send</button></form>
+        </div>
+      </div>
+    </section>
+    <footer id="dock" class="dock">
+      <div class="tabs" role="tablist">
+        <button class="tab" type="button" data-pane="squads" role="tab" aria-selected="false">Squads <span id="squadCount" class="tabCount"></span></button>
+        <button class="tab" type="button" data-pane="unsold" role="tab" aria-selected="false">Unsold <span id="unsoldCount" class="tabCount"></span></button>
+        <button class="tab" type="button" data-pane="chat" role="tab" aria-selected="false">Chat <span id="chatDot" class="chatDot" hidden></span></button>
+      </div>
+      <div id="bidArea" class="bidArea">
+        <div id="bidHint" class="bidHint" aria-live="polite"></div>
+        <button id="bidBtn" class="bidBtn" type="button">BID</button>
+      </div>
+    </footer>
+  </div>
+</div>
+<div id="soldFx" hidden aria-hidden="true"><div class="soldbox"><div class="stamp">SOLD!</div><div id="soldName" class="soldname"></div><div id="soldMeta" class="soldmeta"></div></div></div>
+<div id="toast" hidden role="status" aria-live="polite"></div>
+<script src="/socket.io/socket.io.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), s = io();
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const fmt = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+let token = localStorage.token || (localStorage.token = Math.random().toString(36).slice(2) + Date.now());
+let seat = -1, S = null, prevS = null, ends = 0, pEnds = 0, cancelEnds = 0, cancelReady = false;
+let pendingBid = false, pendingTimer = 0, everConnected = false, sheetOpen = null, chatUnread = 0, pauseConfirmOpen = false;
+let lastCur = null, lastBadges = '', lastFacts = '', lastSquads = '', lastUnsold = '', lastPick = '', lastLobby = '';
+let outbidTimer = 0, soldTimer = 0, iBid = false, feed = [], lastFeed = '';
+
+function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+function setClass(el, cls, on) { if (el) el.classList.toggle(cls, !!on); }
+function fmtTime(ms) { const sec = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+function join() {
+  const n = $('nick').value.trim();
+  if (!n) { $('nick').focus(); return; }
+  localStorage.nick = n;
+  $('join').hidden = true; $('app').hidden = false;
+  s.emit('join', { name: n, token });
+}
+function beCaptain() { s.emit('captain'); }
+$('joinBtn').onclick = join;
+$('nick').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); join(); } });
+
+function setConn(ok) {
+  const el = $('conn');
+  setClass(el, 'off', !ok);
+  setText(el, ok ? 'Live' : (everConnected ? 'Reconnecting…' : 'Connecting…'));
+  if (S && S.phase === 'live') { renderLiveStatus(); renderDock(); }
+}
+s.on('connect', () => {
+  everConnected = true; setConn(true);
+  if (localStorage.nick) { $('nick').value = localStorage.nick; join(); }
+});
+s.on('disconnect', () => { setConn(false); pendingBid = false; clearTimeout(pendingTimer); if (S) renderAll(); });
+s.on('connect_error', () => setConn(false));
+s.on('me', m => { seat = m.seat; if (S) renderAll(); });
+s.on('history', h => {
+  const log = $('log');
+  log.innerHTML = '';
+  feed = [];
+  h.forEach(m => { appendLine(m, false); addFeedMessage(m, false); });
+  renderFeed();
+  chatUnread = 0; updateChatDot();
+  if (sheetOpen === 'chat') { positionSheet(); log.scrollTop = log.scrollHeight; }
+});
+s.on('chat', m => { appendLine(m, true); addFeedMessage(m, true); });
+function pushFeed(item, render) { feed.push(item); while (feed.length > 3) feed.shift(); if (render) renderFeed(); }
+function addFeedMessage(m, render) {
+  if (!m) return;
+  if (m.from === 'VPL') {
+    if (/^SOLD!/.test(m.text || '')) pushFeed({ kind: 'sale', html: '<b>SOLD</b> ' + esc(String(m.text).replace(/^SOLD!\s*/, '')) }, render);
+    return;
+  }
+  pushFeed({ kind: 'chat', html: '<b>' + esc(m.from) + '</b> ' + esc(m.text) }, render);
+}
+function renderFeed() {
+  const html = feed.map(f => '<span class="feedLine ' + f.kind + '">' + f.html + '</span>').join('') ||
+    '<span class="feedEmpty">No chat or sales yet — tap to open Chat.</span>';
+  if (html === lastFeed) return;
+  lastFeed = html;
+  $('feedLines').innerHTML = html;
+}
+function appendLine(m, count) {
+  const log = $('log');
+  const near = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const d = document.createElement('div');
+  d.className = 'logLine';
+  d.innerHTML = '<b>' + esc(m.from) + '</b> ' + esc(m.text);
+  log.appendChild(d);
+  while (log.children.length > 120) log.removeChild(log.firstChild);
+  if (sheetOpen === 'chat') { if (near) log.scrollTop = log.scrollHeight; }
+  else if (count) { chatUnread++; updateChatDot(); }
+}
+function updateChatDot() { $('chatDot').hidden = !(chatUnread > 0); }
+
+s.on('state', x => {
+  prevS = S; S = x;
+  pendingBid = false; clearTimeout(pendingTimer);
+  ends = Date.now() + x.endsIn; pEnds = Date.now() + (x.pauseLeft || 0);
+  if (x.phase === 'lobby' && !x.teams.length) seat = -1;
+  const o = x.teams[seat] && x.teams[seat].opponent;
+  cancelReady = !!(o && !o.online && o.cancelIn <= 0);
+  cancelEnds = o && !o.online && o.cancelIn > 0 ? Date.now() + o.cancelIn * 1000 : 0;
+  if (x.cur && x.cur.name !== lastCur) { lastCur = x.cur.name; iBid = false; }
+  if (!x.cur) { lastCur = null; iBid = false; }
+  if (x.phase === 'live' && x.lead === seat && seat >= 0) iBid = true;
+  if (prevS && x.phase === 'live' && prevS.phase === 'live' && prevS.cur && x.cur && prevS.cur.name === x.cur.name && prevS.lead === seat && x.lead !== seat && x.lead !== null) flashOutbid();
+  if (x.phase !== 'live') closePauseConfirm();
+  if (x.phase === 'lobby') closeSheet();
+  renderAll();
+});
+function flashOutbid() {
+  const live = $('viewLive');
+  live.classList.remove('outbid'); void live.offsetWidth; live.classList.add('outbid');
+  clearTimeout(outbidTimer); outbidTimer = setTimeout(() => live.classList.remove('outbid'), 650);
+  if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
+  toast('Outbid! Bid back to take the lead.');
+}
+s.on('sold', d => {
+  const html = '<b>SOLD</b> ' + esc(d.name) + ' to ' + esc(d.team) + ' for ₹' + d.price;
+  if (!(feed.length && feed[feed.length - 1].kind === 'sale' && feed[feed.length - 1].html === html)) pushFeed({ kind: 'sale', html }, true);
+  const fx = $('soldFx'); if (!fx) return;
+  $('soldName').textContent = d.name;
+  $('soldMeta').textContent = d.team + ' · ' + fmt(d.price);
+  fx.hidden = false; fx.classList.remove('show'); void fx.offsetWidth; fx.classList.add('show');
+  clearTimeout(soldTimer);
+  soldTimer = setTimeout(() => { fx.hidden = true; fx.classList.remove('show'); }, 2400);
+});
+let toastTimer;
+function toast(text) { const el = $('toast'); el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2200); }
+
+function renderAll() {
+  renderHeader();
+  if (!S) return;
+  $('viewLobby').hidden = S.phase !== 'lobby';
+  $('viewLive').hidden = S.phase !== 'live';
+  $('viewPick').hidden = S.phase !== 'pick';
+  $('viewDone').hidden = S.phase !== 'done';
+  $('dockWrap').hidden = S.phase === 'lobby';
+  if (S.phase === 'lobby') renderLobby();
+  if (S.phase === 'live') renderLive();
+  if (S.phase === 'pick') renderPick();
+  if (S.phase === 'done') renderDone();
+  renderSquads(); renderUnsold(); renderTabCounts(); renderDock();
+  if (sheetOpen) positionSheet();
+}
+function renderHeader() {
+  if (!S) return;
+  setText($('roundInfo'), S.phase === 'live' ? ('R' + S.round + ' · ' + (S.remaining === 0 ? 'Last player' : S.remaining + ' left')) : S.phase === 'pick' ? 'Pick phase' : S.phase === 'done' ? 'Auction done' : 'Lobby');
+}
+function renderLobby() {
+  const sig = JSON.stringify([S.teams.map(t => t.name), seat]);
+  if (sig === lastLobby) return;
+  lastLobby = sig;
+  const n = S.teams.length;
+  let title = 'Waiting for captains', text = 'Join as a captain or watch the auction.', actions = '';
+  if (seat >= 0) { title = "You're Captain " + (seat + 1); text = n < 2 ? 'Waiting for the other captain…' : 'Starting the auction…'; }
+  else if (n === 0) { text = 'Be one of the two captains, or wait to watch.'; actions = '<button class="primaryBtn" type="button" onclick="beCaptain()">Be a captain</button>'; }
+  else if (n === 1) { title = S.teams[0].name + ' is waiting'; text = 'Be the second captain to start the auction.'; actions = '<button class="primaryBtn" type="button" onclick="beCaptain()">Be a captain</button>'; }
+  else { title = 'Auction starting…'; text = 'Both captains are in.'; }
+  setText($('lobbyTitle'), title); setText($('lobbyText'), text);
+  if ($('lobbyActions').innerHTML !== actions) $('lobbyActions').innerHTML = actions;
+}
+function renderLive() {
+  if (!S.cur) return;
+  renderTeams();
+  const p = S.cur;
+  setText($('pname'), p.name);
+  const bs = p.role + '|' + p.foreign + '|' + p.base;
+  if (bs !== lastBadges) {
+    lastBadges = bs;
+    $('badges').innerHTML = '<span class="badge">' + esc(p.role) + '</span><span class="badge">' + (p.foreign ? 'Foreign' : 'Local') + '</span><span class="badge base">Base ' + fmt(p.base) + '</span>';
+  }
+  const facts = [['nickname', 'Nickname', p.nickname], ['experience', 'Experience', p.experience], ['performance', 'Previous performance', p.performance], ['skills', 'Skills', p.skills]].filter(f => String(f[2] || '').trim());
+  const fs = JSON.stringify(facts);
+  if (fs !== lastFacts) {
+    lastFacts = fs;
+    if (!facts.length) { $('facts').hidden = true; $('facts').innerHTML = ''; }
+    else {
+      $('facts').hidden = false;
+      $('facts').innerHTML = facts.map(f => '<div class="fact"><dt>' + f[1] + '</dt><dd>' + esc(f[2]) + '</dd></div>').join('');
+    }
+  }
+  setText($('price'), fmt(S.price));
+  const lead = $('lead');
+  setText(lead, S.lead === null ? 'No bids yet' : (S.lead === seat ? 'You are leading' : S.teams[S.lead].name + ' leads'));
+  lead.className = 'lead' + (S.lead === seat ? ' good' : S.lead !== null ? ' bad' : '');
+  renderLiveStatus(); renderDock(); updateTimer();
+}
+function renderTeams() {
+  S.teams.forEach((t, i) => {
+    const card = $('team' + i); if (!card) return;
+    const leading = S.lead === i && S.phase === 'live';
+    setClass(card, 'lead', leading && i === seat);
+    setClass(card, 'oppLead', leading && i !== seat);
+    setClass(card, 'me', i === seat);
+    const count = t.squadCount == null ? t.squad.length : t.squadCount;
+    const full = count >= 15;
+    setText($('tName' + i), t.name);
+    $('tYou' + i).hidden = i !== seat;
+    $('tOff' + i).hidden = t.online;
+    setText($('tPurse' + i), fmt(t.budget));
+    setText($('tMax' + i), full ? '—' : 'Max ' + fmt(t.max));
+    setText($('tSquad' + i), full ? 'Squad full' : 'Squad ' + count + '/15');
+    setText($('tNeed' + i), full ? '15/15' : 'Need ' + (t.need == null ? Math.max(0, 12 - t.squad.length) : t.need));
+  });
+}
+function bidInfo() {
+  const p = S && S.cur;
+  const label = p ? (S.lead === null ? 'BID ' + fmt(p.base) : '+' + fmt(S.next - S.price)) : 'BID';
+  const idle = { label, disabled: true, hint: '', hintClass: 'muted' };
+  if (!S || S.phase !== 'live' || !p) return idle;
+  const t = S.teams[seat];
+  if (seat < 0 || !t) return { label, disabled: true, hint: 'Watching — only captains can bid', hintClass: 'muted' };
+  if (!s.connected) return { label, disabled: true, hint: 'Reconnecting — bids are paused', hintClass: 'warn' };
+  if (S.paused) return { label, disabled: true, hint: 'Paused: ' + S.paused, hintClass: 'warn' };
+  if (S.lead === seat) return { label, disabled: true, hint: "You're leading", hintClass: 'good' };
+  if (pendingBid) return { label, disabled: true, hint: 'Sending bid…', hintClass: 'muted' };
+  const why = t.why || '';
+  const reasons = { foreign: 'Foreign limit reached (8/8)', purse: 'Not enough purse for the next bid', reserve: 'Keep reserve for 12 players — max bid ' + fmt(t.max), squad_full: 'Squad full', limit: "Can't bid at this price" };
+  if (!t.can || why) return { label, disabled: true, hint: reasons[why] || 'Max bid ' + fmt(t.max) + ' reached', hintClass: 'bad' };
+  const hint = S.lead === null ? 'Opening bid ' + fmt(p.base) : (iBid ? 'Outbid — tap to bid back' : 'Opponent leading — tap to bid');
+  return { label, disabled: false, hint, hintClass: S.lead === null ? 'warn' : 'bad' };
+}
+function setHint(text, cls) {
+  const h = $('bidHint');
+  setText(h, text || '');
+  const c = 'bidHint ' + (cls || 'muted');
+  if (h.className !== c) h.className = c;
+}
+function renderLiveStatus() {
+  if (!S || S.phase !== 'live') return;
+  const t = S.teams[seat];
+  const showPause = seat >= 0 && !!t && !S.paused && t.pauses > 0 && !pauseConfirmOpen;
+  const showResume = seat >= 0 && !!S.paused && S.teams.length === 2 && S.teams.every(x => x.online);
+  const showCancel = seat >= 0 && !!S.paused && cancelReady;
+  $('pauseBtn').hidden = !showPause;
+  $('pauseBtn').textContent = t ? 'Pause (' + t.pauses + ')' : 'Pause';
+  $('resumeBtn').hidden = !showResume;
+  $('cancelBtn').hidden = !showCancel;
+  $('pauseConfirm').hidden = !pauseConfirmOpen;
+  if (pauseConfirmOpen) $('pauseBtn').hidden = true;
+}
+function pickBid() {
+  if (cancelEnds) return { label: 'BID', disabled: true, hint: 'Opponent offline · cancel ' + fmtTime(cancelEnds - Date.now()), hintClass: 'warn' };
+  if (S.teams.length === 2 && S.teams.some(x => !x.online)) return { label: 'BID', disabled: true, hint: 'Opponent offline', hintClass: 'warn' };
+  return { label: 'BID', disabled: true, hint: 'Pick phase — choose an unsold player', hintClass: 'warn' };
+}
+function renderDock() {
+  if (!S) return;
+  const area = $('bidArea');
+  if (S.phase === 'done' || S.phase === 'lobby') { area.hidden = true; return; }
+  area.hidden = false;
+  const b = S.phase === 'live' ? bidInfo() : pickBid();
+  const btn = $('bidBtn');
+  setText(btn, b.label);
+  if (btn.disabled !== !!b.disabled) btn.disabled = !!b.disabled;
+  setClass(btn, 'pending', pendingBid && S.phase === 'live');
+  setHint(b.hint, b.hintClass);
+}
+function renderTabCounts() {
+  if (!S) return;
+  setText($('squadCount'), String(S.teams.length));
+  setText($('unsoldCount'), String(S.unsold.length));
+}
+function renderPick() {
+  const t = S.teams[seat];
+  const canPick = !!t && t.squad.length < 12;
+  setText($('pickInfo'), canPick ? 'You need ' + (12 - t.squad.length) + ' more player' + (12 - t.squad.length === 1 ? '' : 's') + ' — tap one at base price.' : seat < 0 ? 'Captains are filling their squads.' : 'Your squad is complete. Waiting for the other captain.');
+  const sig = JSON.stringify([S.unsold.map(x => [x.name, x.base, x.role]), seat, t && t.pickable]);
+  if (sig !== lastPick) {
+    lastPick = sig;
+    $('pickList').innerHTML = canPick ? S.unsold.map(x => '<button class="pickBtn" type="button" data-name="' + esc(x.name) + '" ' + (t.pickable.includes(x.name) ? '' : 'disabled') + '><b>' + esc(x.name) + '</b><span>' + esc(x.role) + ' · ' + fmt(x.base) + '</span></button>').join('') : '';
+  }
+  $('pickCancel').hidden = !(seat >= 0 && cancelReady);
+}
+function renderDone() {
+  const counts = S.teams.map(t => t.name + ' ' + t.squad.length).join(' · ');
+  setText($('doneText'), counts + ' · ' + S.unsold.length + ' unsold');
+  $('newAuctionBtn').hidden = seat < 0;
+}
+function renderSquads() {
+  const roles = ['BAT', 'WK', 'FAST', 'SPIN', 'AR'];
+  const html = S.teams.map((t, i) => {
+    const groups = roles.map(r => {
+      const a = t.squad.filter(x => x.role === r);
+      if (!a.length) return '';
+      return '<div class="roleGroup">' + r + ' (' + a.length + ')</div>' + a.map(x => '<div class="squadLine"><span>' + esc(x.name) + '</span><span>' + fmt(x.price) + '</span></div>').join('');
+    }).join('');
+    return '<div class="box"><div class="squadHead"><b>' + esc(t.name) + '</b>' + (i === seat ? '<span class="tag">YOU</span>' : '') + '</div>' +
+      '<div class="squadStats">Left ' + fmt(t.budget) + ' · Spent ' + fmt(10000 - t.budget) + ' · Foreign ' + (t.foreignCount == null ? t.squad.filter(x => x.foreign).length : t.foreignCount) + '/8 · ' + (t.squadCount == null ? t.squad.length : t.squadCount) + '/15</div>' + groups +
+      (S.phase === 'done' ? '<button class="shareBtn" type="button" onclick="shareTeam(' + i + ')">Share team</button>' : '') + '</div>';
+  }).join('') || '<p class="muted">No teams yet.</p>';
+  if (html !== lastSquads) {
+    lastSquads = html;
+    const pane = $('paneSquads'), st = pane.scrollTop;
+    $('teams').innerHTML = html;
+    pane.scrollTop = st;
+  }
+}
+function renderUnsold() {
+  const html = S.unsold.length ? S.unsold.map(x => '<div class="unsoldRow"><b>' + esc(x.name) + '</b><span>' + esc(x.role) + ' · ' + fmt(x.base) + '</span></div>').join('') : '<p class="muted">No unsold players yet.</p>';
+  if (html !== lastUnsold) {
+    lastUnsold = html;
+    const pane = $('paneUnsold'), st = pane.scrollTop;
+    $('unsoldList').innerHTML = html;
+    pane.scrollTop = st;
+  }
+}
+function updateTimer() {
+  if (!S || S.phase !== 'live') return;
+  const panel = $('pricePanel'), clock = $('clock'), fill = $('timerFill');
+  if (S.paused) {
+    const txt = S.pauseLeft === null ? 'Paused' : 'Paused ' + fmtTime(Math.max(0, pEnds - Date.now()));
+    setText(clock, txt);
+    const pct = S.duration ? Math.max(0, Math.min(100, (S.left / S.duration) * 100)) : 0;
+    fill.style.width = pct + '%';
+    setClass(panel, 'call', false); setClass(panel, 'twice', false);
+    return;
+  }
+  const remain = Math.max(0, ends - Date.now());
+  const dur = S.duration || (S.lead === null ? 20000 : 10000);
+  const sec = Math.ceil(remain / 1000);
+  const once = dur > 5000 && remain <= 5000, twice = dur > 3000 && remain <= 3000;
+  setText(clock, twice ? 'Going twice · ' + sec + 's' : once ? 'Going once · ' + sec + 's' : sec + 's');
+  setClass(panel, 'call', once && !twice); setClass(panel, 'twice', twice);
+  fill.style.width = Math.max(0, Math.min(100, (remain / dur) * 100)) + '%';
+}
+function tick() {
+  if (!S) return;
+  if (S.phase === 'live') updateTimer();
+  if (S.phase === 'live' && S.paused && cancelEnds) {
+    if (Date.now() >= cancelEnds) { cancelEnds = 0; cancelReady = true; renderLiveStatus(); renderDock(); }
+    else { const b = bidInfo(); setHint(b.hint + ' · cancel ' + fmtTime(cancelEnds - Date.now()), b.hintClass); }
+  }
+  if (S.phase === 'pick' && cancelEnds) {
+    if (Date.now() >= cancelEnds) { cancelEnds = 0; cancelReady = true; renderPick(); renderDock(); }
+    else setHint('Opponent offline · cancel ' + fmtTime(cancelEnds - Date.now()), 'warn');
+  }
+}
+setInterval(tick, 250);
+
+function placeBid() {
+  if (!S || S.phase !== 'live' || pendingBid) return;
+  const b = bidInfo();
+  if (b.disabled) return;
+  const price = S.next;
+  pendingBid = true; renderLiveStatus(); renderDock();
+  s.emit('bid', price, res => {
+    if (!res || !res.ok) {
+      pendingBid = false; renderLiveStatus(); renderDock();
+      if (res && res.reason === 'stale') toast('Price changed — check the new bid.');
+      else if (res && res.reason === 'limit') toast('That bid is over your limit.');
+    }
+  });
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(() => { if (pendingBid) { pendingBid = false; renderLiveStatus(); renderDock(); } }, 1500);
+}
+$('bidBtn').onclick = () => {
+  if (!S) return;
+  if (S.phase === 'live') placeBid();
+};
+$('activityFeed').onclick = () => { if (S && S.phase === 'live') openSheet('chat'); };
+function openPauseConfirm() { pauseConfirmOpen = true; renderLiveStatus(); }
+function closePauseConfirm() { pauseConfirmOpen = false; const el = $('pauseConfirm'); if (el) el.hidden = true; if (S && S.phase === 'live') renderLiveStatus(); }
+$('pauseBtn').onclick = openPauseConfirm;
+$('pauseNo').onclick = closePauseConfirm;
+$('pauseYes').onclick = () => { closePauseConfirm(); s.emit('pause'); };
+$('resumeBtn').onclick = () => s.emit('resume');
+$('cancelBtn').onclick = () => s.emit('cancel');
+$('pickCancel').onclick = () => s.emit('cancel');
+$('newAuctionBtn').onclick = () => s.emit('cancel');
+$('pickList').onclick = e => { const b = e.target.closest('button[data-name]'); if (b && !b.disabled) s.emit('pick', b.dataset.name); };
+
+const tabs = [...document.querySelectorAll('.tab')];
+tabs.forEach(b => b.onclick = () => toggleSheet(b.dataset.pane));
+function toggleSheet(name) { if (sheetOpen === name) closeSheet(); else openSheet(name); }
+function positionSheet() {
+  const sheet = $('sheet');
+  if (!sheet || sheet.hidden) return;
+  const dockTop = $('dockWrap').getBoundingClientRect().top;
+  let top;
+  if (S && S.phase === 'live') top = $('pricePanel').getBoundingClientRect().bottom + 4;
+  else top = document.querySelector('.topbar').getBoundingClientRect().bottom + 8;
+  const avail = Math.floor(dockTop - top);
+  sheet.style.height = Math.max(0, Math.min(avail, 340)) + 'px';
+}
+function openSheet(name) {
+  sheetOpen = name;
+  $('sheet').hidden = false;
+  tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.pane === name ? 'true' : 'false'));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.dataset.pane === name));
+  positionSheet();
+  if (name === 'chat') { chatUnread = 0; updateChatDot(); requestAnimationFrame(() => { const log = $('log'); log.scrollTop = log.scrollHeight; }); }
+}
+function closeSheet() {
+  sheetOpen = null; $('sheet').hidden = true;
+  tabs.forEach(b => b.setAttribute('aria-selected', 'false'));
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+}
+addEventListener('resize', positionSheet);
+$('chatForm').onsubmit = e => {
+  e.preventDefault();
+  const v = $('msg').value.trim();
+  if (!v) return;
+  s.emit('chat', v); $('msg').value = ''; $('msg').focus();
+};
+async function shareText(title, text) {
+  if (navigator.share) { try { await navigator.share({ title, text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Copied — paste it in your group!'); }
+  catch (e) { window.prompt('Copy this summary:', text); }
+}
+let summaryPromise = null;
+function ensureSummary() {
+  if (window.VPLSummary) return Promise.resolve();
+  if (!summaryPromise) summaryPromise = new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = '/summary.js';
+    sc.onload = () => resolve();
+    sc.onerror = () => { summaryPromise = null; reject(new Error('summary failed')); };
+    document.head.appendChild(sc);
+  });
+  return summaryPromise;
+}
+async function shareTeam(i) {
+  const tm = S && S.teams[i]; if (!tm) return;
+  try { await ensureSummary(); await shareText('VPL — ' + tm.name, VPLSummary.teamText(tm)); }
+  catch (e) { toast('Could not open the share sheet.'); }
+}
+async function shareSummary() {
+  if (!S) return;
+  try { await ensureSummary(); await shareText('VPL auction summary', VPLSummary.fullText(S)); }
+  catch (e) { toast('Could not open the share sheet.'); }
+}
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
+addEventListener('appinstalled', () => { installEvt = null; $('installBtn').hidden = true; });
+async function installApp() {
+  if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; $('installBtn').hidden = true; return; }
+  toast('Install: open your browser menu → Add to Home screen.');
+}
+$('installBtn').onclick = installApp;
+function isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+if (isStandalone()) $('installBtn').hidden = true;
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+setConn(s.connected);
+</script>
+</body></html>

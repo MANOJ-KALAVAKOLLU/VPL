@@ -1,0 +1,293 @@
+const express = require('express');
+const http = require('http');
+const path = require('path');
+const crypto = require('crypto');
+const { Server } = require('socket.io');
+const store = require('./store');
+const app = express();
+app.use(express.json({ limit: '16kb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+const server = http.createServer(app);
+const io = new Server(server);
+
+const BUDGET = 10000, MIN = 12, MAX = 15, FMAX = 8;
+// Rules are fixed; the env overrides exist only so automated tests can run a full auction quickly.
+const NEW_MS = +process.env.VPL_NEW_MS || 20000;
+const BID_MS = +process.env.VPL_BID_MS || 10000;
+const PAUSE_MS = +process.env.VPL_PAUSE_MS || 120000;
+const CANCEL_MS = +process.env.VPL_CANCEL_MS || 300000;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const ADMIN_TTL = 8 * 3600e3;
+const ADMIN_SECRET = crypto.randomBytes(32);
+const chat = [];
+let A, timer, dropTimer;
+const fresh = () => ({ phase: 'lobby', teams: [], queue: [], unsold: [], round: 1, cur: null, price: 0, lead: null, paused: null, left: 0, end: 0, pauseEnd: 0, duration: 0 });
+A = fresh();
+
+const inc = p => p <= 200 ? 10 : p <= 500 ? 25 : p <= 1000 ? 50 : p <= 2000 ? 100 : p <= 5000 ? 200 : 500;
+const nextPrice = () => A.lead === null ? A.cur.base : A.price + inc(A.price);
+const spent = t => t.squad.reduce((s, p) => s + p.price, 0);
+// Cheapest way to buy n players from list with at most fmax foreigners; null if impossible.
+function pickCost(list, n, fmax) {
+  const loc = [], frn = [];
+  for (const x of list) (x.foreign ? frn : loc).push(x.base);
+  loc.sort((a, b) => a - b); frn.sort((a, b) => a - b);
+  let i = 0, j = 0, sum = 0;
+  while (n > 0 && (i < loc.length || (j < frn.length && j < fmax))) {
+    if (j < frn.length && j < fmax && (i >= loc.length || frn[j] < loc[i])) sum += frn[j++];
+    else sum += loc[i++];
+    n--;
+  }
+  return n === 0 ? sum : null;
+}
+// Money t must keep back to still reach the 12-player minimum after buying one player.
+// Worst case: the opponent uses every remaining squad slot to take the cheapest eligible players.
+function reserveFor(t, n, pool) {
+  if (n <= 0) return 0;
+  const fmax = FMAX - t.squad.filter(x => x.foreign).length;
+  const eligible = pool.filter(x => !x.foreign || fmax > 0).sort((a, b) => a.base - b.base);
+  const opp = A.teams.find(x => x !== t);
+  const strict = pickCost(eligible.slice(opp ? Math.max(0, MAX - opp.squad.length) : 0), n, fmax);
+  if (strict !== null) return strict;
+  // Not enough players left to guarantee the minimum even in the best case: relax instead of blocking all bids.
+  const relaxed = pickCost(eligible, n, fmax);
+  return relaxed !== null ? relaxed : eligible.reduce((s, x) => s + x.base, 0);
+}
+// Players that would still be available after p is sold/picked.
+const poolAfter = p => [A.cur, ...A.queue, ...A.unsold].filter(x => x && x !== p);
+const maxBid = (t, p) => BUDGET - spent(t) - reserveFor(t, Math.max(0, MIN - t.squad.length - 1), poolAfter(p));
+const fits = (t, p, price) => t.squad.length < MAX && price <= maxBid(t, p) && !(p.foreign && t.squad.filter(x => x.foreign).length >= FMAX);
+const shuffle = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+const order = list => shuffle(['BAT', 'WK', 'FAST', 'SPIN', 'AR']).flatMap(r => shuffle(list.filter(p => p.role === r)));
+// Everything sent to clients goes through pub(): internal ids never leave the server.
+const pub = p => p && ({ name: p.name, role: p.role, foreign: p.foreign, base: p.base,
+  nickname: p.nickname || '', experience: p.experience || '', performance: p.performance || '', skills: p.skills || '',
+  ...(p.price === undefined ? {} : { price: p.price }) });
+
+function view() {
+  const now = Date.now();
+  const next = A.cur ? nextPrice() : 0;
+  return { phase: A.phase, round: A.round, cur: pub(A.cur), price: A.price, lead: A.lead, paused: A.paused,
+    left: A.left, remaining: A.queue.length, unsold: A.unsold.map(pub), endsIn: A.paused ? A.left : Math.max(0, A.end - now),
+    pauseLeft: A.paused && A.pauseEnd ? Math.max(0, A.pauseEnd - now) : null,
+    duration: A.duration || 0,
+    next,
+    teams: A.teams.map((t, i) => {
+      const o = A.teams[1 - i];
+      const can = !!A.cur && !A.paused && fits(t, A.cur, next);
+      const foreignCount = t.squad.filter(x => x.foreign).length;
+      let why = '';
+      if (A.cur && A.phase === 'live') {
+        if (A.paused) why = 'paused';
+        else if (A.lead === i) why = 'leading';
+        else if (t.squad.length >= MAX) why = 'squad_full';
+        else if (A.cur.foreign && foreignCount >= FMAX) why = 'foreign';
+        else if (next > BUDGET - spent(t)) why = 'purse';
+        else if (next > maxBid(t, A.cur)) why = 'reserve';
+        else if (!can) why = 'limit';
+      }
+      return { name: t.name, online: t.online, pauses: t.pauses, squad: t.squad.map(pub), budget: BUDGET - spent(t),
+        max: A.cur ? Math.max(0, maxBid(t, A.cur)) : Math.max(0, BUDGET - spent(t)),
+        can, why, squadCount: t.squad.length, foreignCount, need: Math.max(0, MIN - t.squad.length), slots: Math.max(0, MAX - t.squad.length),
+        pickable: A.phase === 'pick' && t.squad.length < MIN ? A.unsold.filter(p => fits(t, p, p.base)).map(p => p.name) : [],
+        opponent: o ? { online: o.online, cancelIn: o.online ? 0 : Math.max(0, Math.ceil((CANCEL_MS - (now - (o.since || now))) / 1000)) } : null };
+    }) };
+}
+const push = () => io.emit('state', view());
+function clearChat() { chat.length = 0; io.emit('history', []); }
+function say(from, text) {
+  const m = { from, text };
+  chat.push(m); if (chat.length > 100) chat.shift();
+  io.emit('chat', m);
+}
+function arm(ms, total = ms) { clearTimeout(timer); A.duration = total; A.end = Date.now() + ms; timer = setTimeout(sell, ms); }
+
+function next() {
+  A.lead = null; A.cur = null;
+  if (A.teams.every(t => t.squad.length >= MAX)) return finish();
+  if (!A.queue.length && A.round === 1) { A.round = 2; A.queue = order(A.unsold); A.unsold = []; }
+  if (!A.queue.length) return finish();
+  A.cur = A.queue.shift(); A.price = A.cur.base; arm(NEW_MS); push();
+}
+function sell() {
+  if (A.lead === null) { A.unsold.push(A.cur); say('VPL', `${A.cur.name} unsold`); }
+  else {
+    const tm = A.teams[A.lead];
+    tm.squad.push({ ...A.cur, price: A.price });
+    say('VPL', `SOLD! ${A.cur.name} to ${tm.name} for ₹${A.price}`);
+    io.emit('sold', { name: A.cur.name, team: tm.name, price: A.price });
+  }
+  next();
+}
+let saving = Promise.resolve();
+function recordAuction() {
+  const summary = { round: A.round, teams: A.teams.map(t => ({ name: t.name, spent: spent(t), remaining: BUDGET - spent(t), squad: t.squad.map(pub) })), unsold: A.unsold.map(p => p.name) };
+  saving = (async () => {
+    try { await store.saveAuction(summary); }
+    catch (e) { console.error('Could not save finished auction:', e.message); }
+  })();
+}
+// Short teams pick unsold players at base price; otherwise the auction is over.
+function finish() {
+  clearTimeout(timer); clearTimeout(dropTimer); A.cur = null; A.paused = null; A.pauseEnd = 0;
+  const short = A.teams.some(t => t.squad.length < MIN && A.unsold.some(p => fits(t, p, p.base)));
+  A.phase = short ? 'pick' : 'done'; push();
+  if (!short) recordAuction();
+}
+function pause(by, auto) {
+  if (A.phase !== 'live' || A.paused) return;
+  A.left = Math.max(0, A.end - Date.now()); clearTimeout(timer); A.paused = by;
+  A.pauseEnd = auto ? Date.now() + PAUSE_MS : 0;
+  if (auto) dropTimer = setTimeout(resume, PAUSE_MS);
+  say('VPL', `Paused: ${by}`); push();
+}
+function resume() {
+  if (!A.paused) return;
+  // A pause expiring must not resume bidding while a captain is offline.
+  const off = A.teams.find(t => !t.online);
+  if (off) {
+    clearTimeout(dropTimer);
+    const was = A.paused; A.paused = `${off.name} disconnected`; A.pauseEnd = 0;
+    if (was !== A.paused) push();
+    return;
+  }
+  clearTimeout(dropTimer); A.paused = null; A.pauseEnd = 0; arm(A.left, A.duration || A.left); say('VPL', 'Resumed'); push();
+}
+function reset() { clearTimeout(timer); clearTimeout(dropTimer); clearChat(); A = fresh(); resync(); push(); }
+function resync() {
+  io.sockets.sockets.forEach(sock => {
+    if (sock.data.token) sock.emit('me', { seat: A.teams.findIndex(t => t.token === sock.data.token) });
+  });
+}
+
+io.on('connection', s => {
+  let me = null, last = 0;
+  const seat = () => me ? A.teams.findIndex(t => t.token === me.token) : -1;
+  s.on('join', ({ name, token } = {}) => {
+    if (me) return;
+    name = String(name || '').trim().slice(0, 20); token = String(token || '');
+    if (!name || !token) return;
+    me = { name, token }; s.data.token = token;
+    const i = seat();
+    if (i >= 0) { A.teams[i].online = true; A.teams[i].since = 0; resync(); }
+    else s.emit('me', { seat: -1 });
+    s.emit('history', chat); push();
+  });
+  s.on('captain', () => {
+    if (!me || A.phase !== 'lobby' || seat() >= 0 || A.teams.length >= 2) return;
+    A.teams.push({ name: me.name, token: me.token, online: true, pauses: 2, squad: [] });
+    s.emit('me', { seat: A.teams.length - 1 });
+    if (A.teams.length === 2) {
+      const caps = A.teams.map(t => t.name.toLowerCase());
+      clearChat();
+      A.queue = order(store.list().filter(p => !caps.includes(p.name.toLowerCase())));
+      A.phase = 'live'; next();
+    } else push();
+  });
+  s.on('bid', (price, ack) => {
+    const done = r => { if (typeof ack === 'function') ack(r); };
+    const i = seat();
+    if (i < 0) return done({ ok: false, reason: 'spectator' });
+    if (A.phase !== 'live' || A.paused || !A.cur) return done({ ok: false, reason: A.paused ? 'paused' : 'closed' });
+    if (A.lead === i) return done({ ok: false, reason: 'leading' });
+    if (price !== nextPrice()) return done({ ok: false, reason: 'stale' });
+    if (!fits(A.teams[i], A.cur, price)) return done({ ok: false, reason: 'limit' });
+    A.price = price; A.lead = i; arm(BID_MS); push();
+    done({ ok: true });
+  });
+  s.on('pause', () => {
+    const i = seat();
+    if (i < 0 || A.paused || A.phase !== 'live' || !A.teams[i].pauses) return;
+    A.teams[i].pauses--; pause(A.teams[i].name, true);
+  });
+  s.on('resume', () => { if (seat() >= 0 && A.teams.every(t => t.online)) resume(); });
+  s.on('pick', name => {
+    const i = seat(), t = A.teams[i], p = A.unsold.find(x => x.name === String(name));
+    if (A.phase !== 'pick' || !t || !p || t.squad.length >= MIN || !fits(t, p, p.base)) return;
+    t.squad.push({ ...p, price: p.base }); A.unsold = A.unsold.filter(x => x !== p); finish();
+  });
+  s.on('cancel', () => {
+    const i = seat();
+    if (i < 0) return;
+    const other = A.teams[1 - i];
+    if (A.phase === 'done' || (other && !other.online && Date.now() - other.since >= CANCEL_MS)) reset();
+  });
+  s.on('chat', text => {
+    if (!me || Date.now() - last < 700) return;
+    last = Date.now();
+    text = String(text || '').trim().slice(0, 200);
+    if (text) say(me.name, text);
+  });
+  s.on('disconnect', () => {
+    if (!me || [...io.sockets.sockets.values()].some(x => x.data.token === me.token)) return;
+    const i = seat();
+    if (i < 0) return;
+    A.teams[i].online = false; A.teams[i].since = Date.now();
+    if (A.phase === 'lobby') { A.teams.splice(i, 1); resync(); return push(); }
+    if (A.phase === 'live' && !A.paused) return pause(`${me.name} disconnected`, false);
+    push();
+  });
+});
+// ---------- admin (password protected) ----------
+const sign = exp => crypto.createHmac('sha256', ADMIN_SECRET).update(String(exp)).digest('base64url');
+const adminCookie = req => (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith('vpl_admin='))?.slice(10) || '';
+function isAdmin(req) {
+  const v = adminCookie(req); if (!v) return false;
+  const i = v.indexOf('.'); if (i < 0) return false;
+  const exp = v.slice(0, i), sig = v.slice(i + 1);
+  if (!/^\d+$/.test(exp) || +exp < Date.now()) return false;
+  const a = Buffer.from(sig), b = Buffer.from(sign(exp));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const auth = (req, res, next) => isAdmin(req) ? next() : res.status(401).json({ error: 'Not signed in' });
+const busy = () => A.phase === 'live' || A.phase === 'pick';
+
+app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+app.post('/api/admin/login', (req, res) => {
+  if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Admin is disabled: set ADMIN_PASSWORD' });
+  const given = crypto.createHash('sha256').update(String((req.body && req.body.password) || '')).digest();
+  const want = crypto.createHash('sha256').update(ADMIN_PASSWORD).digest();
+  if (!crypto.timingSafeEqual(given, want)) return setTimeout(() => res.status(401).json({ error: 'Wrong password' }), 300);
+  const exp = Date.now() + ADMIN_TTL;
+  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  res.setHeader('Set-Cookie', `vpl_admin=${exp}.${sign(exp)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${ADMIN_TTL / 1000}${secure ? '; Secure' : ''}`);
+  res.json({ ok: true });
+});
+app.post('/api/admin/logout', (req, res) => {
+  res.setHeader('Set-Cookie', 'vpl_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+  res.json({ ok: true });
+});
+app.get('/api/admin/me', auth, (req, res) => res.json({ ok: true }));
+app.get('/api/admin/players', auth, (req, res) => res.json({ players: store.listPublic() }));
+app.get('/api/admin/auctions', auth, async (req, res) => {
+  try { await saving; res.json({ auctions: await store.listAuctions(10) }); }
+  catch (e) { console.error(e); res.status(500).json({ error: 'Could not load auctions' }); }
+});
+app.post('/api/admin/players', auth, async (req, res) => {
+  if (busy()) return res.status(409).json({ error: 'Auction in progress — try again after it finishes' });
+  try {
+    const r = await store.add(req.body);
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Could not save player' }); }
+});
+app.put('/api/admin/players', auth, async (req, res) => {
+  if (busy()) return res.status(409).json({ error: 'Auction in progress — try again after it finishes' });
+  try {
+    const r = await store.edit(req.body && req.body.original, req.body);
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Could not save changes' }); }
+});
+app.delete('/api/admin/players', auth, async (req, res) => {
+  if (busy()) return res.status(409).json({ error: 'Auction in progress — try again after it finishes' });
+  try {
+    const r = await store.remove(req.query.name);
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Could not remove player' }); }
+});
+
+store.init(process.env.DATABASE_URL)
+  .then(() => server.listen(process.env.PORT || 3000, () => console.log('VPL running' + (store.usingDb() ? ' (Postgres)' : ' (in-memory)'))))
+  .catch(e => { console.error('Startup failed:', e.message); process.exit(1); });
