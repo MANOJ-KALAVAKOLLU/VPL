@@ -150,7 +150,7 @@ async function startServer() {
     const tag = vw + 'x' + vh;
     console.log('\n=== ' + tag + ' ===');
     const errors = [];
-    let A, V, B;
+    let A, V, B, R;
     A = await launchBrowser('A' + vw, 9801 + Math.floor(Math.random() * 150), vw, vh, errors);
     V = await launchBrowser('V' + vw, 9961 + Math.floor(Math.random() * 150), vw, vh, errors);
     try {
@@ -354,8 +354,99 @@ async function startServer() {
         assert(await A.evaluate("$('soldFx').hidden"), tag + ' SOLD overlay hidden when UNSOLD shows');
         console.log('ok: unsold player gets grey UNSOLD stamp with base price, no confetti; cleared after');
       }
+      if (STEP >= 5) {
+        // ---- Step 5: one-tap reactions floating on everyone's screen, rate-limited, compact 3-line buzz pane
+        await A.until("$('unsoldFx').hidden && $('soldFx').hidden", 'overlays clear for reaction test', 7000).catch(() => {});
+        const bar = await A.evaluate(`(() => {
+          const btns = [...document.querySelectorAll('#reactBar .reactBtn')];
+          const r = btns.map(b => { const x = b.getBoundingClientRect(); return { emoji: b.dataset.emoji, text: b.textContent, top: x.top, bottom: x.bottom, left: x.left, right: x.right, w: x.width, h: x.height }; });
+          const barR = $('reactBar').getBoundingClientRect(), feedR = $('activityFeed').getBoundingClientRect(), layer = getComputedStyle($('fxLayer'));
+          return { emojis: btns.map(b => b.dataset.emoji), rects: r, barR: { top: barR.top, bottom: barR.bottom, left: barR.left, right: barR.right }, feedTop: feedR.top, layer: { pos: layer.position, z: layer.zIndex, pe: layer.pointerEvents } };
+        })()`);
+        const barV = await V.evaluate("({count: document.querySelectorAll('#reactBar .reactBtn').length, rects: [...document.querySelectorAll('#reactBar .reactBtn')].map(b => { const x = b.getBoundingClientRect(); return { top: x.top, bottom: x.bottom, left: x.left, right: x.right }; })})");
+        console.log('reaction bar:', JSON.stringify({ emojis: bar.emojis, h: bar.rects[0] && bar.rects[0].h, w: bar.rects[0] && bar.rects[0].w, vw, feedTop: bar.feedTop, barBottom: bar.barR.bottom }));
+        assert(bar.emojis.join(' ') === '🔥 😂 😱 👏 🤡', tag + ' five one-tap reactions: ' + JSON.stringify(bar.emojis));
+        assert(bar.rects.every(x => x.top >= 0 && x.bottom <= vh && x.left >= -0.5 && x.right <= vw + 0.5 && x.h >= 36 && x.w >= 32), tag + ' reaction buttons fit + tappable: ' + JSON.stringify(bar.rects));
+        assert(bar.barR.bottom <= bar.feedTop + 1 && barV.count === 5 && barV.rects.every(x => x.bottom <= vh && x.left >= 0 && x.right <= vw), tag + ' reaction row sits above ticker for captain + spectator');
+        assert(bar.layer.pos === 'fixed' && bar.layer.pe === 'none' && +bar.layer.z >= 50, tag + ' floating layer is fixed + click-through: ' + JSON.stringify(bar.layer));
+        // spectator taps 🔥 in the UI
+        B.events.length = 0;
+        await V.evaluate("document.querySelector('#reactBar .reactBtn[data-emoji=\"🔥\"]').click(); true");
+        await A.until("[...document.querySelectorAll('#fxLayer .floatReact .frEmoji')].some(x => x.textContent === '🔥')", 'A sees floating spectator reaction', 3000);
+        await V.until("[...document.querySelectorAll('#fxLayer .floatReact .frEmoji')].some(x => x.textContent === '🔥')", 'spectator sees own floating reaction', 3000);
+        const gotReact = await waitSock(B, s => s.teams.length === 2, 3000, 'B still connected');
+        const t0r = Date.now(); while (!B.events.some(e => e.emoji === '🔥' && e.from === 'Watcher') && Date.now() - t0r < 2500) await sleep(25);
+        const ev = B.events.find(e => e.emoji === '🔥' && e.from === 'Watcher');
+        assert(ev && /^#[0-9a-f]{6}$/i.test(ev.color) && !('id' in ev), tag + ' reaction broadcast has emoji, from, colour: ' + JSON.stringify(ev));
+        const fl = await A.evaluate(`(() => {
+          const els = [...document.querySelectorAll('#fxLayer .floatReact')], el = els.find(x => x.querySelector('.frEmoji').textContent === '🔥');
+          if (!el) return null;
+          const cs = getComputedStyle(el), rc = el.getBoundingClientRect(), bt = $('bidBtn').getBoundingClientRect(), hit = document.elementFromPoint(bt.left + bt.width / 2, bt.top + bt.height / 2);
+          return { name: el.querySelector('.frName').textContent, anim: cs.animationName, dur: cs.animationDuration, pe: cs.pointerEvents, rcVar: cs.getPropertyValue('--rc').trim(), color: cs.color, top: rc.top, bottom: rc.bottom, left: rc.left, right: rc.right, bidHit: hit && (hit === $('bidBtn') || $('bidBtn').contains(hit)), feed: [...document.querySelectorAll('#feedLines .feedLine')].map(x => x.textContent), log: [...document.querySelectorAll('#log .logLine')].map(x => x.textContent) };
+        })()`);
+        console.log('float on A:', JSON.stringify(fl));
+        const flv = await V.evaluate("(() => { const el = [...document.querySelectorAll('#fxLayer .floatReact')].find(x => x.querySelector('.frEmoji').textContent === '🔥'); if (!el) return null; const r = el.getBoundingClientRect(); return { name: el.querySelector('.frName').textContent, anim: getComputedStyle(el).animationName, top: r.top, bottom: r.bottom, left: r.left, right: r.right, inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; })()");
+        assert(fl && fl.name === 'Watcher' && fl.anim === 'floatUp' && fl.dur !== '0s' && fl.pe === 'none', tag + ' reaction floats on captain screen: ' + JSON.stringify(fl));
+        assert(fl.rcVar === ev.color && fl.feed.some(x => x.includes('🔥') && x.includes('Watcher')) && fl.log.some(x => x.includes('🔥') && x.includes('Watcher')), tag + ' ticker + buzz log show reaction in sender colour: ' + JSON.stringify({ rc: fl.rcVar, feed: fl.feed }));
+        assert(fl.bidHit === true && fl.top >= 0 && fl.bottom <= vh && fl.left >= -1 && fl.right <= vw + 1, tag + ' float never blocks Bid and stays on screen: ' + JSON.stringify(fl));
+        assert(flv && flv.name === 'Watcher' && flv.anim === 'floatUp' && flv.inView, tag + ' reaction floats on spectator screen: ' + JSON.stringify(flv));
+        await V.shot(tag + '-reaction-float.png');
+        await A.shot(tag + '-reaction-float-A.png');
+        await A.until("document.querySelectorAll('#fxLayer .floatReact').length === 0", 'floating reaction cleans up', 3500);
+        // compact Chat / buzz pane: 3-line ticker + compact input, no big empty box
+        await A.evaluate("$('activityFeed').click(); true");
+        await A.until("$('sheet').hidden === false && $('paneChat').classList.contains('active')", 'buzz pane opens');
+        await sleep(80);
+        const pane = await A.evaluate(`(() => {
+          const sh = $('sheet').getBoundingClientRect(), lg = $('log'), lgR = lg.getBoundingClientRect(), msg = $('msg').getBoundingClientRect(), pr = $('pricePanel').getBoundingClientRect(), dk = $('dock').getBoundingClientRect(), lines = [...lg.querySelectorAll('.logLine')];
+          const cs = getComputedStyle(lg);
+          return { sheetTop: sh.top, sheetH: sh.height, priceBottom: pr.bottom, dockTop: dk.top, logH: lgR.height, logTop: lgR.top, logScroll: lg.scrollTop, logScrollH: lg.scrollHeight, logClientH: lg.clientHeight, lineH: lines.length ? lines[lines.length - 1].getBoundingClientRect().height : 0, lastLines: lines.slice(-3).map(x => x.textContent), msgTop: msg.top, msgH: msg.height, msgBottom: msg.bottom, sheetBottom: sh.bottom, logText: lg.textContent };
+        })()`);
+        console.log('buzz pane:', JSON.stringify({ ...pane, logText: undefined, lastLines: pane.lastLines }));
+        assert(pane.sheetH <= 132 && pane.sheetTop >= pane.priceBottom - 0.5 && pane.sheetBottom <= pane.dockTop + 0.5, tag + ' compact buzz sheet sits below price card: ' + JSON.stringify(pane));
+        assert(pane.logH <= 56 && pane.logH >= 24 && pane.lineH > 0 && pane.logScroll + pane.logClientH >= pane.logScrollH - 2, tag + ' pane keeps a compact 3-line ticker scrolled to newest: ' + JSON.stringify(pane));
+        assert(pane.msgH >= 44 && pane.msgTop >= pane.sheetTop && pane.msgBottom <= pane.sheetBottom + 0.5 && pane.lastLines.some(x => x.includes('🔥')) && pane.logText.includes('Watcher'), tag + ' compact chat input + ticker text inside pane: ' + JSON.stringify(pane));
+        await A.shot(tag + '-buzz-pane.png');
+        await A.evaluate("document.querySelector('.tab[data-pane=\"chat\"]').click(); true");
+        await A.until("$('sheet').hidden === true", 'buzz pane closes');
+        // rate limit on a fresh spectator socket: invalid ignored, rapid-fire dropped, burst cap then recovery
+        R = await connectSocket('Reacter', 'tok-r-' + vw + '-' + Date.now());
+        await waitSock(R, s => s.phase === 'live', 3000, 'reacter sees live');
+        R.events.length = 0;
+        const waitEv = async (n, label, ms = 1600) => { const t = Date.now(); while (Date.now() - t < ms) { if (R.events.length === n) return; await sleep(20); } throw new Error(`expected ${n} reactions (${label}), got ${R.events.map(e => e.emoji).join(' ')}`); };
+        R.s.emit('react', '💩'); R.s.emit('react', '');
+        await sleep(130);
+        assert(R.events.length === 0, tag + ' invalid reactions ignored: ' + JSON.stringify(R.events));
+        R.s.emit('react', '😂'); R.s.emit('react', '🤡');
+        await waitEv(1, 'rapid first');
+        assert(R.events[0].emoji === '😂' && R.events[0].from === 'Reacter' && /^#[0-9a-f]{6}$/i.test(R.events[0].color), tag + ' rapid-fire reaction dropped (700ms gap): ' + JSON.stringify(R.events));
+        R.s.emit('react', '😱');
+        await sleep(120);
+        assert(R.events.length === 1, tag + ' second quick reaction still dropped: ' + JSON.stringify(R.events.map(e => e.emoji)));
+        await sleep(580);
+        R.s.emit('react', '👏'); await waitEv(2, 'clap');
+        await sleep(730); R.s.emit('react', '🔥'); await waitEv(3, 'fire');
+        await sleep(730); R.s.emit('react', '😂'); await waitEv(4, 'laugh 2');
+        assert(R.events.map(e => e.emoji).join(' ') === '😂 👏 🔥 😂', tag + ' spaced reactions pass up to burst cap: ' + R.events.map(e => e.emoji).join(' '));
+        await sleep(730);
+        R.s.emit('react', '👏');
+        await sleep(160);
+        assert(R.events.length === 4, tag + ' burst cap (4 per 4s) drops the extra reaction: ' + R.events.map(e => e.emoji).join(' '));
+        await sleep(950);
+        R.s.emit('react', '🤡'); await waitEv(5, 'clown after window');
+        assert(R.events[4].emoji === '🤡', tag + ' reactions resume after the window clears: ' + R.events.map(e => e.emoji).join(' '));
+        R.s.close();
+        // reduced motion keeps the reaction visible without flying motion
+        await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+        const rmF = await A.evaluate("(() => { floatReaction({ emoji: '🔥', from: 'Calm', color: '#ffc928' }); const els = [...document.querySelectorAll('#fxLayer .floatReact')]; const el = els[els.length - 1]; const cs = getComputedStyle(el), r = el.getBoundingClientRect(); const out = { anim: cs.animationName, opacity: parseFloat(cs.opacity), top: r.top, bottom: r.bottom, inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth }; el.remove(); return out; })()");
+        await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+        assert(rmF.anim === 'none' && rmF.opacity === 1 && rmF.inView, tag + ' reduced motion shows reactions statically, no flying: ' + JSON.stringify(rmF));
+        assert(await A.evaluate("!!$('fxLayer') && getComputedStyle($('fxLayer')).pointerEvents === 'none'"), tag + ' reaction layer persists for all phases');
+        console.log('ok: spectator reactions float on every screen, never block Bid, feed ticker + buzz pane updated, invalid/rapid/cap rate limits hold');
+      }
       if (STEP < 2) { await A.shot(tag + '-live-step1.png'); await V.shot(tag + '-live-spectator-step1.png'); }
     } finally {
+      try { if (R) R.s.close(); } catch {}
       try { if (B) B.s.close(); } catch {}
       try { await A.close(); } catch {}
       try { await V.close(); } catch {}

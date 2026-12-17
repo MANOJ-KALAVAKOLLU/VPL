@@ -22,6 +22,8 @@ const ADMIN_SECRET = crypto.randomBytes(32);
 // Team identity choices. The first two are the default colours for Captain 1 and 2.
 const COLORS = ['#2ee08b', '#ff7070', '#38bdf8', '#ffc928', '#a78bfa', '#fb923c', '#f472b6', '#f8fafc'];
 const EMOJIS = ['🦁', '🐯', '🦈', '🐉', '🦅', '🔥', '⚡', '👑', '🚀', '🐺', '🦊', '🏏'];
+const REACTIONS = ['🔥', '😂', '😱', '👏', '🤡'];
+const REACT_GAP = 700, REACT_WINDOW = 4000, REACT_CAP = 4;
 const cleanName = (v, fallback) => { const n = String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, 20); return n || fallback; };
 const teamIdentity = (id, i, fallbackName) => {
   const x = id && typeof id === 'object' ? id : {};
@@ -150,7 +152,7 @@ function resync() {
 }
 
 io.on('connection', s => {
-  let me = null, last = 0;
+  let me = null, last = 0, reactLast = 0, reactTimes = [];
   const seat = () => me ? A.teams.findIndex(t => t.token === me.token) : -1;
   s.on('join', ({ name, token } = {}) => {
     if (me) return;
@@ -215,6 +217,19 @@ io.on('connection', s => {
     last = Date.now();
     text = String(text || '').trim().slice(0, 200);
     if (text) say(me.name, text);
+  });
+  // One-tap reactions: validated emoji, 700ms per-socket gap and a short burst cap.
+  s.on('react', emoji => {
+    if (!me || !REACTIONS.includes(emoji)) return;
+    const now = Date.now();
+    if (now - reactLast < REACT_GAP) return;
+    reactTimes = reactTimes.filter(t => now - t < REACT_WINDOW);
+    if (reactTimes.length >= REACT_CAP) return;
+    reactLast = now; reactTimes.push(now);
+    const i = seat();
+    const color = i >= 0 ? (A.teams[i].color || COLORS[i % COLORS.length])
+      : COLORS[[...me.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+    io.emit('reaction', { emoji, from: me.name, color });
   });
   s.on('disconnect', () => {
     if (!me || [...io.sockets.sockets.values()].some(x => x.data.token === me.token)) return;
