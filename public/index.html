@@ -55,12 +55,23 @@ input{font:inherit;color:var(--text)}
 .maxBid{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .squadRow{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:1px;font-size:11px;font-weight:700;color:#c9e7da;white-space:nowrap}
 .squadRow span{overflow:hidden;text-overflow:ellipsis}
-.playerCard{flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px 8px;color:var(--text);min-height:0;overflow:hidden}
-.pname{color:#fff;font-size:clamp(24px,7.8vw,30px);font-weight:800;line-height:1.08;letter-spacing:.1px;overflow-wrap:anywhere}
-.badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
-.badge{background:#1d5a45;color:#ffe08a;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:800;line-height:1.4}
+.playerCard{--rc:#fb923c;--rc-tint:rgba(251,146,60,.14);flex:none;background:linear-gradient(135deg,var(--rc-tint),var(--card) 58%);border:1px solid var(--line);border-radius:12px;padding:6px 9px 7px;color:var(--text);min-height:0;overflow:hidden;position:relative}
+.playerCard.star{border:2px solid var(--gold);padding:5px 8px 6px;box-shadow:0 0 0 1px rgba(255,201,40,.25),0 0 18px rgba(255,201,40,.18)}
+.playerCard.enter{animation:cardIn .42s cubic-bezier(.2,.8,.25,1) both}
+@keyframes cardIn{0%{opacity:0;transform:translateX(34px) scale(.98)}60%{opacity:1}100%{opacity:1;transform:none}}
+.pcTop{display:flex;align-items:center;gap:8px;min-width:0}
+.avatar{width:52px;height:52px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;letter-spacing:.5px;color:#fff;line-height:1;background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.38),transparent 46%),var(--rc);box-shadow:inset 0 -10px 16px rgba(0,0,0,.25),0 0 0 2px rgba(255,255,255,.16),0 4px 10px rgba(0,0,0,.3);text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.pcMain{flex:1;min-width:0}
+.pname{color:#fff;font-size:clamp(24px,7.2vw,28px);font-weight:900;line-height:1.05;letter-spacing:.1px;overflow-wrap:anywhere;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badges{display:flex;gap:3px;flex-wrap:wrap;margin-top:3px}
+.badge{background:#1d5a45;color:#ffe08a;border-radius:999px;padding:1px 5px;font-size:9.5px;font-weight:800;line-height:1.45;white-space:nowrap}
+@media (min-width:380px){.avatar{width:58px;height:58px;font-size:22px}.badge{font-size:10.5px;padding:1px 7px}.badges{gap:4px}}
+.badge.role{background:var(--rc-tint);color:#fff;border:1px solid var(--rc)}
 .badge.base{background:#244b3b;color:#fff}
-.facts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:6px 0 0;padding:0}
+.badge.local{background:#16382b;color:#9dc4b3}
+.badge.foreign{background:rgba(56,189,248,.16);color:#8fdcff;border:1px solid rgba(56,189,248,.55)}
+.badge.starBadge{background:var(--gold);color:#10241c;font-weight:900;letter-spacing:.3px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;margin:5px 0 0;padding:0}
 .fact{min-width:0}
 .fact dt{margin:0;font-size:9.5px;line-height:1.1;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#8fb8a6}
 .fact dd{margin:1px 0 0;font-size:12px;line-height:1.25;color:#e6f5ee;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -251,8 +262,13 @@ input{font:inherit;color:var(--text)}
         </div>
       </div>
       <section id="playerCard" class="playerCard card">
-        <div id="pname" class="pname">—</div>
-        <div id="badges" class="badges"></div>
+        <div class="pcTop">
+          <div id="avatar" class="avatar" aria-hidden="true">?</div>
+          <div class="pcMain">
+            <div id="pname" class="pname">—</div>
+            <div id="badges" class="badges"></div>
+          </div>
+        </div>
         <dl id="facts" class="facts" hidden></dl>
       </section>
       <section id="pricePanel" class="pricePanel">
@@ -332,6 +348,23 @@ const rgba = (hex, a) => {
 };
 const teamColor = (t, i) => t && /^#[0-9a-f]{6}$/i.test(String(t.color)) ? t.color : ID_COLORS[(i || 0) % ID_COLORS.length];
 const teamEmoji = (t, i) => t && t.emoji ? t.emoji : ID_EMOJIS[(i || 0) % 2];
+const ROLE_META = {
+  BAT: { icon: '🏏', color: '#fb923c' }, WK: { icon: '🧤', color: '#38bdf8' }, FAST: { icon: '⚡', color: '#f87171' },
+  SPIN: { icon: '🌀', color: '#c084fc' }, AR: { icon: '🔄', color: '#34d399' }
+};
+const roleMeta = r => ROLE_META[r] || { icon: '🏏', color: '#fb923c' };
+function initials(name) {
+  const w = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return '?';
+  const a = w[0][0] || '', b = w.length > 1 ? (w[w.length - 1][0] || '') : (w[0][1] || '');
+  return (a + b).toUpperCase();
+}
+let shownPlayer = '', playerAnimTimer = 0;
+function slideInPlayer() {
+  const el = $('playerCard'); if (!el) return;
+  el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
+  clearTimeout(playerAnimTimer); playerAnimTimer = setTimeout(() => el.classList.remove('enter'), 480);
+}
 function paintTeam(el, color) { if (!el) return; el.style.setProperty('--tc', color); el.style.setProperty('--tint', rgba(color, .14)); el.style.setProperty('--tint2', rgba(color, .26)); el.style.setProperty('--glow', rgba(color, .3)); }
 function loadIdentity() {
   try { const x = JSON.parse(localStorage.vplIdentity || 'null'); if (x && typeof x === 'object') return { name: String(x.name || '').slice(0, 20), color: ID_COLORS.includes(x.color) ? x.color : '', emoji: ID_EMOJIS.includes(x.emoji) ? x.emoji : '' }; } catch (e) {}
@@ -543,11 +576,20 @@ function renderLive() {
   renderTeams();
   const p = S.cur;
   setText($('pname'), p.name);
-  const bs = p.role + '|' + p.foreign + '|' + p.base;
+  const bs = p.name + '|' + p.role + '|' + p.foreign + '|' + p.base;
   if (bs !== lastBadges) {
     lastBadges = bs;
-    $('badges').innerHTML = '<span class="badge">' + esc(p.role) + '</span><span class="badge">' + (p.foreign ? 'Foreign' : 'Local') + '</span><span class="badge base">Base ' + fmt(p.base) + '</span>';
+    const card = $('playerCard'), rm = roleMeta(p.role);
+    card.style.setProperty('--rc', rm.color);
+    card.style.setProperty('--rc-tint', rgba(rm.color, .16));
+    card.classList.toggle('star', p.base >= 800);
+    const av = $('avatar'); av.textContent = initials(p.name); av.style.setProperty('--rc', rm.color);
+    $('badges').innerHTML = '<span class="badge role">' + rm.icon + ' ' + esc(p.role) + '</span>' +
+      (p.foreign ? '<span class="badge foreign">Foreign</span>' : '<span class="badge local">Local</span>') +
+      '<span class="badge base">Base ' + fmt(p.base) + '</span>' +
+      (p.base >= 800 ? '<span class="badge starBadge">★ STAR</span>' : '');
   }
+  if (p.name !== shownPlayer) { shownPlayer = p.name; slideInPlayer(); }
   const facts = [['nickname', 'Nickname', p.nickname], ['experience', 'Experience', p.experience], ['performance', 'Previous performance', p.performance], ['skills', 'Skills', p.skills]].filter(f => String(f[2] || '').trim());
   const fs = JSON.stringify(facts);
   if (fs !== lastFacts) {

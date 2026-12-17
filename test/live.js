@@ -21,7 +21,7 @@ const TIMERS = STEP >= 4 && STEP < 6
   : { VPL_NEW_MS: '1800', VPL_BID_MS: '1200' };
 if (STEP >= 6 && STEP < 7) { TIMERS.VPL_NEW_MS = '1200'; TIMERS.VPL_BID_MS = '900'; }
 
-const ROSTER = [
+const FULL_ROSTER = [
   { name: 'Virat Star', role: 'BAT', base: 1000, foreign: 0, nickname: 'King', experience: '15 years', performance: '700 runs last season', skills: 'Cover drive, chase master' },
   { name: 'Rashid Khan', role: 'SPIN', base: 900, foreign: 1, nickname: 'Rash', experience: '10 years', performance: '20 wickets last season', skills: 'Leg spin, googly' },
   { name: 'Champ Player', role: 'AR', base: 300, foreign: 0, nickname: 'Champ', experience: '5 years', performance: '200 runs, 10 wickets', skills: 'Power hitting, medium pace' },
@@ -29,6 +29,7 @@ const ROSTER = [
   { name: 'Quick Bowler', role: 'FAST', base: 500, foreign: 0, nickname: 'Speed', experience: '6 years', performance: '18 wickets', skills: 'Yorker, swing' },
   { name: 'Squad Filler', role: 'BAT', base: 100, foreign: 0, nickname: 'Fill', experience: '2 years', performance: '120 runs', skills: 'Anchor innings' },
 ];
+const ROSTER = STEP === 2 ? FULL_ROSTER.filter(p => ['Rashid Khan', 'Bargain Buy', 'Champ Player'].includes(p.name)) : FULL_ROSTER;
 
 async function launchBrowser(label, cdpPort, width, height, errors) {
   const profile = path.join(os.tmpdir(), `vpl-live-${label}-${Date.now()}`);
@@ -185,7 +186,8 @@ async function startServer() {
       assert(idState.tc0 === '#38bdf8' && idState.tc1 === '#ffc928' && idState.bl0 === 'rgb(56, 189, 248)' && idState.bl1 === 'rgb(255, 201, 40)', tag + ' purse cards use team colours: ' + JSON.stringify(idState));
       console.log('ok: identity picker sets team name, colour and emoji; purse cards use them');
 
-      // shared layout check
+      // shared layout check (after the slide-in entrance settles)
+      await A.until("!$('playerCard').classList.contains('enter')", 'slide-in settles', 1500);
       const g = await A.evaluate(LAYOUT);
       checkLayout(g, tag, vw, vh);
       const gv = await V.evaluate(LAYOUT);
@@ -193,7 +195,9 @@ async function startServer() {
       console.log('ok: ' + tag + ' layout fits one screen; first player max bid', await A.evaluate("S.teams[0].max"), 'price', await A.evaluate("$('price').textContent"));
       assert(await A.evaluate("S.teams[0].max === 8900"), tag + ' opening max bid 8,900');
 
-      // leader colour: B takes the opening bid
+      // leader colour: B takes the opening bid (leave Rashid Khan for the STAR + Foreign card check)
+      const biddable = (st) => st.phase === 'live' && st.cur && st.cur.name !== 'Rashid Khan' && !st.paused;
+      await waitSock(B, biddable, 12000, 'biddable player');
       B.s.emit('bid', B.state.next);
       await A.until("S.lead === 1 && $('lead').textContent === 'Tigers leads'", 'B leads');
       await sleep(220);
@@ -209,9 +213,46 @@ async function startServer() {
         const squads = await A.evaluate("({badges:[...document.querySelectorAll('#teams .teamBadge')].map(x=>x.textContent), boxes:[...document.querySelectorAll('#teams .box')].map(x=>x.style.getPropertyValue('--tc')), text:$('teams').textContent})");
         assert(squads.boxes.join('|') === '#38bdf8|#ffc928' && squads.badges.join('|') === '🦁|🐯' && squads.text.includes('Thunder XI') && squads.text.includes('Tigers'), tag + ' squads use identity: ' + JSON.stringify(squads));
         console.log('ok: leader status, SOLD screen and squads use team colours and emoji');
+        const soldName = await A.evaluate("$('soldName').textContent");
+        // slide-in entrance on the next player
+        await A.until("$('pname').textContent !== " + JSON.stringify(soldName) + " && $('playerCard').classList.contains('enter')", 'next player slide-in', 4000);
+        const enter = await A.evaluate("({name:$('pname').textContent, anim:getComputedStyle($('playerCard')).animationName, dur:getComputedStyle($('playerCard')).animationDuration, cls:$('playerCard').className, avatar:$('avatar').textContent, badges:$('badges').textContent})");
+        assert(enter.anim === 'cardIn' && enter.dur !== '0s', tag + ' player card slides in: ' + JSON.stringify(enter));
+        assert(enter.avatar.length === 2 && enter.avatar === enter.avatar.toUpperCase(), tag + ' initials avatar: ' + enter.avatar);
+        console.log('ok: next player slides in with initials avatar', enter.avatar);
       }
-      await A.shot(tag + '-live-step1.png');
-      await V.shot(tag + '-live-spectator-step1.png');
+
+      if (STEP >= 2) {
+        // wait for Rashid Khan: base 900 STAR + Foreign + SPIN
+        await A.until("S.phase === 'live' && S.cur && S.cur.name === 'Rashid Khan'", 'STAR foreign player', 20000);
+        await sleep(90);
+        const star = await A.evaluate(`(() => {
+          const card = $('playerCard'), cs = getComputedStyle(card), av = $('avatar'), rm = document.querySelector('.badge.role'), fb = document.querySelector('.badge.foreign');
+          return { name: S.cur.name, base: S.cur.base, cls: card.className, border: cs.borderTopColor, bw: cs.borderTopWidth, avatar: av.textContent, avSize: av.getBoundingClientRect().width, avBg: getComputedStyle(av).backgroundImage + ' ' + getComputedStyle(av).backgroundColor, badges: $('badges').textContent, roleBorder: rm && getComputedStyle(rm).borderTopColor, foreignBg: fb && getComputedStyle(fb).backgroundColor, order: [...$('badges').children].map(x => x.textContent), enter: card.classList.contains('enter') };
+        })()`);
+        console.log('star card:', JSON.stringify(star));
+        assert(star.base === 900 && star.cls.includes('star') && star.border === 'rgb(255, 201, 40)' && parseFloat(star.bw) >= 2, tag + ' base 800+ is STAR with gold border: ' + JSON.stringify(star));
+        assert(star.avatar === 'RK' && star.avSize >= 44, tag + ' large initials avatar RK: ' + star.avatar + ' ' + star.avSize);
+        assert(star.order.some(x => x.includes('🌀') && x.includes('SPIN')) && star.roleBorder === 'rgb(192, 132, 252)', tag + ' role icon + colour: ' + JSON.stringify(star.order) + ' ' + star.roleBorder);
+        assert(star.order.some(x => x.includes('Foreign')) && star.order.some(x => x.includes('Base ₹900')) && star.order.some(x => x.includes('STAR')), tag + ' Foreign + Base + STAR badges: ' + JSON.stringify(star.order));
+        await A.shot(tag + '-player-star.png');
+        // non-foreign non-star player has no star border
+        await A.until("S.phase === 'live' && S.cur && S.cur.base < 800", 'next card', 12000).catch(() => {});
+        await A.until("$('soldFx').hidden", 'SOLD overlay clears', 4500);
+        const nonStar = await A.evaluate("S.cur ? ({name:S.cur.name, base:S.cur.base, cls:$('playerCard').className, order:[...$('badges').children].map(x=>x.textContent)}) : null");
+        if (nonStar && nonStar.base < 800) {
+          assert(!nonStar.cls.includes('star') && !nonStar.order.some(x => x.includes('STAR')), tag + ' base below 800 is not STAR: ' + JSON.stringify(nonStar));
+          assert(nonStar.order.some(x => x.includes('Local')) || nonStar.order.some(x => x.includes('Foreign')), tag + ' local/foreign badge present');
+        }
+        // reduced motion: card entrance is effectively instant
+        await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+        const rmDur = await A.evaluate("$('playerCard').classList.add('enter'); getComputedStyle($('playerCard')).animationDuration");
+        assert(parseFloat(rmDur) < 0.01, tag + ' reduced motion collapses card animation: ' + rmDur);
+        await A.evaluate("$('playerCard').classList.remove('enter'); true");
+        await A.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+        console.log('ok: STAR gold border, role colour + icon, Foreign badge, slide-in and reduced motion');
+      }
+      if (STEP < 2) { await A.shot(tag + '-live-step1.png'); await V.shot(tag + '-live-spectator-step1.png'); }
     } finally {
       try { if (B) B.s.close(); } catch {}
       try { await A.close(); } catch {}
