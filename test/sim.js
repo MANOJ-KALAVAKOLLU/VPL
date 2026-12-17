@@ -68,6 +68,8 @@ const sleepMs = ms => new Promise(r => setTimeout(r, ms));
   assert(st.teams.length === 2, 'two teams');
   assert(c2.seat === 1, 'c2 seat 1');
   assert(st.cur.name && st.price === st.cur.base && st.lead === null, 'opens at base with no bids');
+  // Max bid = purse - (slots still needed to reach 12, minus 1) x 100 = 10,000 - 11 x 100 = 8,900
+  assert(st.teams[0].max === 8900 && st.teams[1].max === 8900, 'opening max bid is 8,900: ' + st.teams.map(t => t.max));
   assert(!JSON.stringify(st).includes('"id"'), 'no internal ids in state');
 
   // --- lobby disconnect of captain 1 must resync captain 2's seat
@@ -148,7 +150,9 @@ const sleepMs = ms => new Promise(r => setTimeout(r, ms));
     if (!c.state) return;
     const s = c.state, me = s.teams[c.seat];
     if (!me) return;
-    if (s.phase === 'live' && !s.paused && s.cur && me.can && s.lead !== c.seat) c.s.emit('bid', s.next);
+    // Bot keeps a realistic buffer (₹400 per remaining slot) so it can still reach 12 players.
+    const keep = Math.max(0, 12 - (me.squad.length + 1)) * 400;
+    if (s.phase === 'live' && !s.paused && s.cur && me.can && s.lead !== c.seat && s.next <= me.budget - keep) c.s.emit('bid', s.next);
     if (s.phase === 'pick' && s.unsold) {
       const cand = s.unsold.find(x => (me.pickable || []).includes(x.name) && me.squad.length < 12);
       if (cand) c.s.emit('pick', cand.name);

@@ -27,36 +27,15 @@ A = fresh();
 const inc = p => p <= 200 ? 10 : p <= 500 ? 25 : p <= 1000 ? 50 : p <= 2000 ? 100 : p <= 5000 ? 200 : 500;
 const nextPrice = () => A.lead === null ? A.cur.base : A.price + inc(A.price);
 const spent = t => t.squad.reduce((s, p) => s + p.price, 0);
-// Cheapest way to buy n players from list with at most fmax foreigners; null if impossible.
-function pickCost(list, n, fmax) {
-  const loc = [], frn = [];
-  for (const x of list) (x.foreign ? frn : loc).push(x.base);
-  loc.sort((a, b) => a - b); frn.sort((a, b) => a - b);
-  let i = 0, j = 0, sum = 0;
-  while (n > 0 && (i < loc.length || (j < frn.length && j < fmax))) {
-    if (j < frn.length && j < fmax && (i >= loc.length || frn[j] < loc[i])) sum += frn[j++];
-    else sum += loc[i++];
-    n--;
-  }
-  return n === 0 ? sum : null;
-}
-// Money t must keep back to still reach the 12-player minimum after buying one player.
-// Worst case: the opponent uses every remaining squad slot to take the cheapest eligible players.
-function reserveFor(t, n, pool) {
-  if (n <= 0) return 0;
-  const fmax = FMAX - t.squad.filter(x => x.foreign).length;
-  const eligible = pool.filter(x => !x.foreign || fmax > 0).sort((a, b) => a.base - b.base);
-  const opp = A.teams.find(x => x !== t);
-  const strict = pickCost(eligible.slice(opp ? Math.max(0, MAX - opp.squad.length) : 0), n, fmax);
-  if (strict !== null) return strict;
-  // Not enough players left to guarantee the minimum even in the best case: relax instead of blocking all bids.
-  const relaxed = pickCost(eligible, n, fmax);
-  return relaxed !== null ? relaxed : eligible.reduce((s, x) => s + x.base, 0);
-}
-// Players that would still be available after p is sold/picked.
-const poolAfter = p => [A.cur, ...A.queue, ...A.unsold].filter(x => x && x !== p);
-const maxBid = (t, p) => BUDGET - spent(t) - reserveFor(t, Math.max(0, MIN - t.squad.length - 1), poolAfter(p));
-const fits = (t, p, price) => t.squad.length < MAX && price <= maxBid(t, p) && !(p.foreign && t.squad.filter(x => x.foreign).length >= FMAX);
+// Max bid = purse - (slots still needed to reach 12, minus 1) x ₹100.
+// The reserve keeps ₹100 back for every remaining slot after this one: ₹8,900 at the start.
+const MIN_SLOT_COST = 100;
+const maxBid = t => {
+  const budget = BUDGET - spent(t);
+  const need = Math.max(0, MIN - t.squad.length);
+  return Math.max(0, budget - Math.max(0, need - 1) * MIN_SLOT_COST);
+};
+const fits = (t, p, price) => t.squad.length < MAX && price <= maxBid(t) && !(p.foreign && t.squad.filter(x => x.foreign).length >= FMAX);
 const shuffle = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 const order = list => shuffle(['BAT', 'WK', 'FAST', 'SPIN', 'AR']).flatMap(r => shuffle(list.filter(p => p.role === r)));
 // Everything sent to clients goes through pub(): internal ids never leave the server.
