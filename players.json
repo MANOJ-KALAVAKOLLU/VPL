@@ -1,0 +1,402 @@
+[
+ {
+  "name": "VINOD V",
+  "role": "FAST",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "MAHESH K",
+  "role": "AR",
+  "foreign": 0,
+  "base": 500,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "MANOJ K",
+  "role": "WK-BAT",
+  "foreign": 0,
+  "base": 300,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "VAMSI K",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "DHANANNA K",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "SAI K",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "SASI M",
+  "role": "SPIN",
+  "foreign": 1,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "CHANDU V",
+  "role": "FAST",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "UDAY V",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "SAI V",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "PRAKASH V",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "SIVA KUMAR V",
+  "role": "AR",
+  "foreign": 0,
+  "base": 400,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "VASANTHAM D",
+  "role": "BAT",
+  "foreign": 1,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "SUDHAKAR BRAVO",
+  "role": "AR",
+  "foreign": 0,
+  "base": 400,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "DINESH TUPAKI",
+  "role": "FAST",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "GANGADU N",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "SAI MUKU",
+  "role": "AR",
+  "foreign": 1,
+  "base": 400,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "MADHU K",
+  "role": "WK-BAT",
+  "foreign": 0,
+  "base": 300,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "SAI BANG",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "SIVAKOTI A",
+  "role": "FAST",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "KARTHIK A",
+  "role": "AR",
+  "foreign": 0,
+  "base": 400,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "VINAY V",
+  "role": "SPIN",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "CHERRY T",
+  "role": "SPIN",
+  "foreign": 1,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "MUNIRAO",
+  "role": "WK-BAT",
+  "foreign": 0,
+  "base": 400,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "VENKY V",
+  "role": "FAST",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "RAMESH V",
+  "role": "SPIN",
+  "foreign": 0,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "MUNIRAJA V",
+  "role": "AR",
+  "foreign": 0,
+  "base": 500,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "MOHAN",
+  "role": "AR",
+  "foreign": 0,
+  "base": 500,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "GOPI A",
+  "role": "WK-BAT",
+  "foreign": 1,
+  "base": 300,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "NANI A",
+  "role": "BAT",
+  "foreign": 1,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "KIRAN A",
+  "role": "BAT",
+  "foreign": 1,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "SREENU M",
+  "role": "FAST",
+  "foreign": 1,
+  "base": 200,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "VIRAT KOHLI",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 1000,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "ROHIT SHARMA",
+  "role": "BAT",
+  "foreign": 0,
+  "base": 900,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "MS DHONI",
+  "role": "WK-BAT",
+  "foreign": 0,
+  "base": 900,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "JASPRIT BUMRAH",
+  "role": "FAST",
+  "foreign": 0,
+  "base": 1000,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "HARDIK PANDYA",
+  "role": "AR",
+  "foreign": 0,
+  "base": 800,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "TRAVIS HEAD",
+  "role": "BAT",
+  "foreign": 1,
+  "base": 800,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "HEINRICH KLAASEN",
+  "role": "WK-BAT",
+  "foreign": 1,
+  "base": 800,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ },
+ {
+  "name": "RASHID KHAN",
+  "role": "SPIN",
+  "foreign": 1,
+  "base": 900,
+  "nickname": "",
+  "experience": "",
+  "performance": "",
+  "skills": ""
+ }
+]

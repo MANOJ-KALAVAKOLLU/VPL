@@ -13,7 +13,7 @@ let srv = null;
 async function start() {
   srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'db-secret', DATABASE_URL: DB, VPL_NEW_MS: '400', VPL_BID_MS: '300', VPL_PAUSE_MS: '600', VPL_CANCEL_MS: '800' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'db-secret', DATABASE_URL: DB, VPL_NEW_MS: '400', VPL_BID_MS: '300', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '600', VPL_CANCEL_MS: '800' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';

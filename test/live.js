@@ -17,8 +17,8 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 const CHROME = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => fs.existsSync(p));
 
 const TIMERS = STEP >= 4
-  ? { VPL_NEW_MS: '4200', VPL_BID_MS: '5600' }
-  : { VPL_NEW_MS: '1800', VPL_BID_MS: '1200' };
+  ? { VPL_NEW_MS: '4200', VPL_BID_MS: '5600', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') }
+  : { VPL_NEW_MS: '1800', VPL_BID_MS: '1200', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') };
 
 const FULL_ROSTER = [
   { name: 'Virat Star', role: 'BAT', base: 1000, foreign: 0, nickname: 'King', experience: '15 years', performance: '700 runs last season', skills: 'Cover drive, chase master' },
@@ -419,7 +419,9 @@ async function startServer() {
           return { sheetTop: sh.top, sheetH: sh.height, priceBottom: pr.bottom, dockTop: dk.top, logH: lgR.height, logTop: lgR.top, logScroll: lg.scrollTop, logScrollH: lg.scrollHeight, logClientH: lg.clientHeight, lineH: lines.length ? lines[lines.length - 1].getBoundingClientRect().height : 0, lastLines: lines.slice(-3).map(x => x.textContent), msgTop: msg.top, msgH: msg.height, msgBottom: msg.bottom, sheetBottom: sh.bottom, logText: lg.textContent };
         })()`);
         console.log('buzz pane:', JSON.stringify({ ...pane, logText: undefined, lastLines: pane.lastLines }));
-        assert(pane.sheetH <= 132 && pane.sheetTop >= pane.priceBottom - 0.5 && pane.sheetBottom <= pane.dockTop + 0.5, tag + ' compact buzz sheet sits below price card: ' + JSON.stringify(pane));
+        assert(Math.abs(pane.sheetTop - pane.priceBottom) <= 1 && Math.abs(pane.sheetBottom - pane.dockTop) <= 1 && pane.sheetH >= 120, tag + ' panel spans the price card to the tabs: ' + JSON.stringify(pane));
+        const covered = await A.evaluate("(() => { const s = $('sheet').getBoundingClientRect(), rb = $('reactBar').getBoundingClientRect(), fd = $('activityFeed').getBoundingClientRect(); return { ok: s.top <= rb.top + 1 && s.bottom >= fd.bottom - 1, react: rb.top, feed: fd.bottom, sheetTop: s.top, sheetBottom: s.bottom }; })()");
+        assert(covered.ok, tag + ' panel covers the reaction row and Live buzz fully: ' + JSON.stringify(covered));
         assert(pane.logH <= 56 && pane.logH >= 24 && pane.lineH > 0 && pane.logScroll + pane.logClientH >= pane.logScrollH - 2, tag + ' pane keeps a compact 3-line ticker scrolled to newest: ' + JSON.stringify(pane));
         assert(pane.msgH >= 44 && pane.msgTop >= pane.sheetTop && pane.msgBottom <= pane.sheetBottom + 0.5 && pane.lastLines.some(x => x.includes('🔥')) && pane.logText.includes('Watcher'), tag + ' compact chat input + ticker text inside pane: ' + JSON.stringify(pane));
         await A.shot(tag + '-buzz-pane.png');

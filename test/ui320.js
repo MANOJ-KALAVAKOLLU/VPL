@@ -119,7 +119,7 @@ async function geometry(page) {
   assert(CHROME, 'Chrome/Edge not found');
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '700', VPL_BID_MS: '650', VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '600' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '700', VPL_BID_MS: '650', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '600' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));
@@ -280,7 +280,7 @@ async function geometry(page) {
       await A.evaluate("$('pauseBtn').click(); true");
       await A.until("$('pauseConfirm').hidden === false", 'pause confirm visible');
       await A.evaluate("$('pauseYes').click(); true");
-      await A.until("typeof S !== 'undefined' && S.paused && $('bidHint').textContent.indexOf('Paused') === 0 && $('resumeBtn').hidden === false", 'paused by A', 3000);
+      await A.until("typeof S !== 'undefined' && S.paused && $('bidHint').textContent.indexOf('Paused') === 0 && $('bidBtn').textContent === 'Resume' && $('pauseBtn').hidden === false", 'paused by A, big button shows Resume, header keeps Pause', 3000);
       await A.until("$('soldFx').hidden === true", 'SOLD overlay clears', 4500);
       await sleep(120);
 
@@ -328,9 +328,9 @@ async function geometry(page) {
       await A.until("$('sheet').hidden === true", 'chat sheet closes via active tab');
       console.log('ok: feed shows last 3 chats/sales in the middle space; tap opens Chat; active tab closes it');
 
-      // resume the auction
-      await A.evaluate("$('resumeBtn').click(); true");
-      await A.until("typeof S !== 'undefined' && !S.paused && $('bidHint').textContent.indexOf('Paused') !== 0", 'auction resumed', 3000);
+      // resume the auction from the big button (3-2-1)
+      await A.evaluate("$('bidBtn').click(); true");
+      await A.until("typeof S !== 'undefined' && !S.paused && $('bidHint').textContent.indexOf('Paused') !== 0", 'auction resumed', 8000);
     }
 
     const t0 = Date.now();
@@ -374,7 +374,7 @@ async function geometry(page) {
         // last player in the queue
         if (!lastShot && info.phase === 'live' && info.remaining === 0) {
           const expected = 'R' + info.round + ' · Last player';
-          assert(info.roundInfo === expected, 'header shows "Last player" when queue is empty, got ' + JSON.stringify(info.roundInfo) + ' expected ' + expected);
+          assert(info.roundInfo.startsWith(expected), 'header shows "Last player" when queue is empty, got ' + JSON.stringify(info.roundInfo) + ' expected ' + expected + ' (plus the time estimate)');
           await A.shot('320-last-player.png');
           lastShot = true;
           console.log('ok: header shows "' + info.roundInfo + '" when no players remain in the queue');

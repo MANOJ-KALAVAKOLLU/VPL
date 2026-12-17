@@ -1,16 +1,20 @@
 // Admin API test. Usage: node test/admin.js
 const { spawn } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 const { io } = require('socket.io-client');
 const PORT = 4401 + Math.floor(Math.random() * 300);
 const base = `http://localhost:${PORT}`;
+// File mode store: a per-run players.json, removed first so the run always starts from the players.js seed.
+const DATA_FILE = path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json');
+try { fs.unlinkSync(DATA_FILE); } catch (e) {}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 
 (async () => {
   const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'test-secret', DATABASE_URL: '' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'test-secret', DATABASE_URL: '', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: DATA_FILE },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));
@@ -83,6 +87,42 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
     assert(list.some(p => p.name === 'Admin Star 2'), 'edited player persisted in store');
     c1.close(); c2.close(); sp.close();
     console.log('ok: live lock + edited player in store');
+
+    // ---- players.json file store: seeded from players.js, written on edit, reloaded on restart
+    const dataFile = DATA_FILE;
+    assert(fs.existsSync(dataFile), 'admin edits are written to players.json: ' + dataFile);
+    const saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    assert(Array.isArray(saved) && saved.some(p => p.name === 'Admin Star 2' && p.role === 'SPIN' && p.base === 425) && !saved.some(p => p.name === 'Admin Local'), 'players.json holds the edited roster: ' + saved.length + ' players');
+    assert(saved.every(p => !('id' in p) && !('ord' in p)), 'players.json keeps only the editable fields');
+    srv.kill();
+    await sleep(500);
+    const srv2 = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { cwd: path.join(__dirname, '..'),
+      env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'test-secret', DATABASE_URL: '', VPL_PLAYERS_FILE: dataFile }, stdio: 'ignore' });
+    let up2 = false;
+    for (let i = 0; i < 100 && !up2; i++) { await sleep(100); try { up2 = (await fetch(base + '/admin')).ok; } catch {} }
+    assert(up2, 'server restarted on the same players.json');
+    const login2 = await req('POST', '/api/admin/login', { password: 'test-secret' });
+    const list2 = (await req('GET', '/api/admin/players', undefined, login2.cookie.split(';')[0])).data.players;
+    assert(list2.some(p => p.name === 'Admin Star 2') && !list2.some(p => p.name === 'Admin Local'), 'edits survive a restart (players.json is the source of truth)');
+    srv2.kill();
+    console.log('ok: players.json file store — seeded from players.js, written on edit, reloaded on restart');
+
+    // ---- /admin is disabled when ADMIN_PASSWORD is not set
+    const off = await (async () => {
+      const srv3 = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { cwd: path.join(__dirname, '..'),
+        env: { ...process.env, PORT: String(PORT + 1), ADMIN_PASSWORD: '', DATABASE_URL: '', VPL_PLAYERS_FILE: dataFile }, stdio: 'ignore' });
+      let up3 = false;
+      for (let i = 0; i < 100 && !up3; i++) { await sleep(100); try { const r = await fetch(`http://localhost:${PORT + 1}/api/admin/me`); up3 = r.status === 401 || r.status === 503; } catch {} }
+      assert(up3, 'server without ADMIN_PASSWORD is up');
+      const page = await fetch(`http://localhost:${PORT + 1}/admin`);
+      const body = await page.text();
+      const login3 = await fetch(`http://localhost:${PORT + 1}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: '' }) });
+      srv3.kill();
+      return { status: page.status, body, login: login3.status };
+    })();
+    assert(off.status === 503 && /Admin disabled/.test(off.body), '/admin is disabled without ADMIN_PASSWORD: ' + off.status);
+    assert(off.login === 503, 'admin login is disabled without ADMIN_PASSWORD: ' + off.login);
+    console.log('ok: admin disabled when ADMIN_PASSWORD is unset (503 + clear page)');
     console.log('TASK2 OK');
   } finally { srv.kill(); }
   process.exit(0);

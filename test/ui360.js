@@ -91,7 +91,7 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
   assert(CHROME, 'Chrome/Edge not found');
   let srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '12000', VPL_BID_MS: '10000', VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '700' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '12000', VPL_BID_MS: '10000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '700' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));
@@ -241,11 +241,14 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     await A.evaluate("$('pauseBtn').click(); true");
     await A.evaluate("$('pauseYes').click(); true");
     await A.until("$('bidHint').textContent.includes('Paused')", 'paused after confirm', 3000);
-    const pausedUi = await A.evaluate("({hint:$('bidHint').textContent, disabled:$('bidBtn').disabled, resumeHidden:$('resumeBtn').hidden, confirmHidden:$('pauseConfirm').hidden})");
-    assert(pausedUi.hint.startsWith('Paused') && pausedUi.disabled === true && pausedUi.resumeHidden === false && pausedUi.confirmHidden === true, 'paused UI: ' + JSON.stringify(pausedUi));
-    await A.evaluate("$('resumeBtn').click(); true");
+    const pausedUi = await A.evaluate("({hint:$('bidHint').textContent, disabled:$('bidBtn').disabled, bidLabel:$('bidBtn').textContent, confirmHidden:$('pauseConfirm').hidden, pauseInHeader: !!$('pauseBtn').closest('.topbar'), pauseVisible: !$('pauseBtn').hidden})");
+    assert(pausedUi.hint.startsWith('Paused') && pausedUi.disabled === false && pausedUi.bidLabel === 'Resume' && pausedUi.confirmHidden === true && pausedUi.pauseInHeader && pausedUi.pauseVisible, 'paused UI: ' + JSON.stringify(pausedUi));
+    // the big bottom button is Resume: it counts 3-2-1 and then restarts the lot timer
+    await A.evaluate("$('bidBtn').click(); true");
+    await A.until("/Resume in/.test($('bidBtn').textContent)", 'resume countdown 3-2-1', 1500);
+    await A.until("!S.paused", 'resumed', 6000);
     await A.until("$('bidHint').textContent === \"You're leading\"", 'resumed', 3000);
-    console.log('ok: Pause is a small outlined button away from Bid and needs a confirm tap');
+    console.log('ok: Pause is a header button with a confirm tap, and paused shows Resume on the big button (3-2-1)');
 
     // --- bottom sheet above the Bid bar never covers it; panels update without closing or losing input
     const beforeSheet = await A.evaluate("document.getElementById('bidBtn').getBoundingClientRect().toJSON()");

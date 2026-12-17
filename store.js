@@ -1,7 +1,13 @@
 // Player store. Source of truth for the running auction is memory; Postgres (when DATABASE_URL is set)
 // is only touched on startup, admin edits and after an auction finishes.
+const fs = require('fs');
+const path = require('path');
 const SEED = require('./players');
 const ROLES = ['BAT', 'WK', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
+// Without DATABASE_URL the roster lives in players.json (seeded from players.js on first run) so admin edits
+// survive a restart. Point VPL_PLAYERS_FILE somewhere else (tests do) to keep runs isolated.
+const DATA_FILE = process.env.VPL_PLAYERS_FILE || path.join(__dirname, 'players.json');
+let fileStore = false;
 const key = s => String(s).trim().toLowerCase();
 const text = v => typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
 const DETAIL_LABELS = { nickname: 'Nickname', experience: 'Experience', performance: 'Previous performance', skills: 'Skills' };
@@ -36,11 +42,42 @@ const pub = p => ({
 });
 const find = name => players.find(p => key(p.name) === key(name));
 
+// --- players.json persistence (file mode only) ---
+function persist() {
+  if (!fileStore) return;
+  const rows = players.map(p => ({
+    name: p.name, role: p.role, foreign: p.foreign ? 1 : 0, base: p.base,
+    nickname: p.nickname || '', experience: p.experience || '', performance: p.performance || '', skills: p.skills || '',
+  }));
+  try {
+    const tmp = DATA_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(rows, null, 1));
+    fs.renameSync(tmp, DATA_FILE);
+  } catch (e) { console.error('Could not write ' + DATA_FILE + ': ' + e.message); }
+}
+function loadFile() {
+  try {
+    const rows = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    if (!Array.isArray(rows) || !rows.length) return false;
+    players = rows.map((p, i) => ({ id: i, ...blank(), ...p, ord: i, foreign: p.foreign ? 1 : 0 }));
+    nextId = players.length;
+    console.log('Loaded ' + players.length + ' players from ' + path.basename(DATA_FILE));
+    return true;
+  } catch (e) { return false; }
+}
+
 function list() { return players; }
 function listPublic() { return players.map(pub); }
 
 async function init(url) {
-  if (!url) { console.log('No DATABASE_URL: players and auctions stay in memory only'); return false; }
+  if (!url) {
+    fileStore = true;
+    // File mode: players.json is the source of truth, seeded from players.js the first time.
+    if (loadFile()) return false;
+    console.log('No DATABASE_URL: seeded ' + players.length + ' players from players.js into ' + path.basename(DATA_FILE));
+    persist();
+    return false;
+  }
   db = require('./db');
   await db.init(url);
   await db.query(`CREATE TABLE IF NOT EXISTS players (
@@ -99,6 +136,7 @@ async function add(input) {
   const p = { id, ...value, ord };
   nextId = Math.max(nextId, id + 1);
   players.push(p);
+  persist();
   return { player: p };
 }
 
@@ -119,6 +157,7 @@ async function edit(originalName, input) {
     }
   }
   players[i] = { ...old, ...value };
+  persist();
   return { player: players[i] };
 }
 
@@ -128,6 +167,7 @@ async function remove(name) {
   const old = players[i];
   if (db) await db.query('DELETE FROM players WHERE id=$1', [old.id]);
   players.splice(i, 1);
+  persist();
   return { player: old };
 }
 

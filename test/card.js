@@ -11,7 +11,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 (async () => {
   const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'card-secret', DATABASE_URL: '', VPL_NEW_MS: '600', VPL_BID_MS: '400' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'card-secret', DATABASE_URL: '', VPL_NEW_MS: '600', VPL_BID_MS: '400', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));

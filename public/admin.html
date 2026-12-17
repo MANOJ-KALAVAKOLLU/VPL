@@ -4,14 +4,17 @@
 h1{font-size:22px;margin:6px 0 12px}.box{background:#fff;color:#10241c;border-radius:12px;padding:14px;margin:10px 0}
 label{display:block;font-size:13px;font-weight:600;margin:8px 0 2px}input[type=text],input[type=password],input[type=number],select,textarea{font:16px system-ui;padding:10px;width:100%;border-radius:8px;border:1px solid #bbb;background:#fff;color:#10241c}
 textarea{min-height:64px;resize:vertical}.check{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;margin-top:12px}.check input{width:20px;height:20px}
-button{font:600 16px system-ui;padding:11px 14px;border:0;border-radius:8px;background:#f5b700;color:#10241c;cursor:pointer}
-button.small{padding:7px 10px;font-size:14px}button.danger{background:#d9534f;color:#fff}button.ghost{background:#e8e8e8}
+button{font:600 16px system-ui;min-height:48px;padding:11px 14px;border:0;border-radius:8px;background:#f5b700;color:#10241c;cursor:pointer}
+button.small{min-height:48px;padding:0 12px;font-size:14px}button.danger{background:#d9534f;color:#fff}button.ghost{background:#e8e8e8}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap}.btnrow button{flex:1}.full{width:100%;margin-top:10px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e6e6e6}.row:last-child{border-bottom:0}
 .meta{font-size:13px;color:#555;margin-top:2px}.acts{display:flex;gap:6px;flex-shrink:0}
 .status{min-height:22px;margin:8px 0 0;font-size:14px}.ok{color:#0a6b3d}.err{color:#b3261e}
 .head{display:flex;justify-content:space-between;align-items:center;gap:10px}.head h2{font-size:17px;margin:0}.hint{font-size:13px;color:#555;margin:6px 0 0}
 #players{max-height:55vh;overflow:auto;margin-top:8px}
+input[type=text],input[type=password],input[type=number],select{min-height:48px}
+/* phone layout: full-width fields, one player per block, thumb-sized buttons */
+@media (max-width:430px){body{padding:10px}h1{font-size:19px}.box{padding:11px}.head{flex-direction:column;align-items:flex-start;gap:2px}.row{flex-direction:column;align-items:stretch;gap:6px}.acts{justify-content:flex-end}.btnrow button{flex:1 1 100%}}
 </style></head><body>
 <h1>VPL Admin</h1>
 <section id="login" class="box" hidden>

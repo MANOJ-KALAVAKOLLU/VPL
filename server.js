@@ -46,6 +46,12 @@ const NEW_MS = +process.env.VPL_NEW_MS || 20000;
 const BID_MS = +process.env.VPL_BID_MS || 10000;
 const PAUSE_MS = +process.env.VPL_PAUSE_MS || 120000;
 const CANCEL_MS = +process.env.VPL_CANCEL_MS || 300000;
+// A paused auction can be resumed by the captain who is still there once the other one has been gone this long.
+const RESUME_MS = +process.env.VPL_RESUME_MS || 120000;
+// A lobby or auction where every captain is gone for this long resets itself.
+const ABANDON_MS = +process.env.VPL_ABANDON_MS || 300000;
+// "Next up" preview between players (the app default). Tests set VPL_PREVIEW_MS=0 for fast timers.
+const PREVIEW_MS = process.env.VPL_PREVIEW_MS === undefined ? 3000 : Math.max(0, +process.env.VPL_PREVIEW_MS || 0);
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const ADMIN_TTL = 8 * 3600e3;
 const ADMIN_SECRET = crypto.randomBytes(32);
@@ -55,7 +61,7 @@ const EMOJIS = ['🦁', '🐯', '🦈', '🐉', '🦅', '🔥', '⚡', '👑', '
 const REACTIONS = ['🔥', '😂', '😱', '👏', '🤡'];
 const REACT_GAP = 700, REACT_WINDOW = 4000, REACT_CAP = 4;
 const clip = (v, n) => Array.from(String(v == null ? '' : v)).slice(0, n).join('');
-const cleanName = (v, fallback) => { const n = clip(String(v == null ? '' : v).trim().replace(/\s+/g, ' '), 20).trim(); return n || fallback; };
+const cleanName = (v, fallback) => { const n = clip(String(v == null ? '' : v).trim().replace(/\s+/g, ' '), 18).trim(); return n || fallback; };
 // Payloads keep the raw role (e.g. "WK-BAT"); every surface that shows it renders "WK · BAT" through its own
 // roleLabel — client cards/squads/unsold/pick in public/index.html, summary text + poster in public/summary.js,
 // and the admin player list in public/admin.html.
@@ -65,7 +71,7 @@ const teamIdentity = (id, i, fallbackName) => {
 };
 const chat = [];
 let A, timer, dropTimer;
-const fresh = () => ({ phase: 'lobby', teams: [], queue: [], unsold: [], round: 1, cur: null, price: 0, lead: null, paused: null, left: 0, end: 0, pauseEnd: 0, duration: 0, bids: 0, lot: 0, pickTurn: null, soldLog: [] });
+const fresh = () => ({ phase: 'lobby', teams: [], queue: [], unsold: [], round: 1, cur: null, preview: null, price: 0, lead: null, paused: null, pausedFor: null, left: 0, end: 0, pauseEnd: 0, duration: 0, bids: 0, lot: 0, pickTurn: null, soldLog: [] });
 A = fresh();
 
 const inc = p => p <= 200 ? 10 : p <= 500 ? 25 : p <= 1000 ? 50 : p <= 2000 ? 100 : p <= 5000 ? 200 : 500;
@@ -90,7 +96,10 @@ const pub = p => p && ({ name: p.name, role: p.role, foreign: p.foreign, base: p
 function view() {
   const now = Date.now();
   const next = A.cur ? nextPrice() : 0;
-  return { phase: A.phase, round: A.round, cur: pub(A.cur), price: A.price, lead: A.lead, paused: A.paused, bids: A.bids || 0, lot: A.lot || 0,
+  return { phase: A.phase, round: A.round, cur: pub(A.cur), preview: A.preview || null, price: A.price, lead: A.lead, paused: A.paused, bids: A.bids || 0, lot: A.lot || 0,
+    // canResume: the pause may be lifted (everyone is here, or the missing captain has been gone for RESUME_MS).
+    pausedFor: A.pausedFor || null,
+    canResume: !!(A.paused && !A.teams.some(t => !t.online && Date.now() - (t.since || 0) < RESUME_MS)),
     soldLog: A.soldLog, awards: A.phase === 'done' ? computeAwards() : null, pickTurn: A.phase === 'pick' ? A.pickTurn : null,
     left: A.left, remaining: A.queue.length, unsold: A.unsold.map(pub), endsIn: A.paused ? A.left : Math.max(0, A.end - now),
     pauseLeft: A.paused && A.pauseEnd ? Math.max(0, A.pauseEnd - now) : null,
@@ -144,6 +153,20 @@ function next() {
   if (A.teams.every(t => t.squad.length >= MAX)) return finish();
   if (!A.queue.length && A.round === 1) { A.round = 2; A.queue = order(A.unsold); A.unsold = []; }
   if (!A.queue.length) return finish();
+  // Between players: a short "next up" preview (name only — the rest of the order stays secret) so the room has
+  // a beat before bidding reopens. PREVIEW_MS=0 skips it (fast tests).
+  if (PREVIEW_MS > 0 && (A.lot || 0) > 0) {
+    A.preview = pub(A.queue[0]);
+    clearTimeout(timer);
+    A.duration = PREVIEW_MS; A.left = PREVIEW_MS; A.end = Date.now() + PREVIEW_MS;
+    timer = setTimeout(startLot, PREVIEW_MS);
+    push();
+    return;
+  }
+  startLot();
+}
+function startLot() {
+  A.preview = null;
   A.cur = A.queue.shift(); A.price = A.cur.base; A.bids = 0; A.lot = (A.lot || 0) + 1; arm(NEW_MS); push();
 }
 function sell() {
@@ -185,7 +208,7 @@ function afterPick(by) {
 }
 // Short teams pick unsold players at base price; otherwise the auction is over.
 function finish() {
-  clearTimeout(timer); clearTimeout(dropTimer); A.cur = null; A.paused = null; A.pauseEnd = 0;
+  clearTimeout(timer); clearTimeout(dropTimer); A.cur = null; A.preview = null; A.paused = null; A.pausedFor = null; A.pauseEnd = 0;
   // Lots still waiting when the auction stops (e.g. both squads just filled) stay listed as unsold, so the
   // final summary and poster account for every player in the roster exactly once.
   if (A.queue.length) { A.unsold.push(...A.queue); A.queue = []; }
@@ -196,23 +219,30 @@ function finish() {
   if (!short) recordAuction();
 }
 function pause(by, auto) {
-  if (A.phase !== 'live' || A.paused) return;
-  A.left = Math.max(0, A.end - Date.now()); clearTimeout(timer); A.paused = by;
+  if (A.phase !== 'live' || A.paused || A.preview) return;   // never pause the 3s "next up" preview
+  A.left = Math.max(0, A.end - Date.now()); clearTimeout(timer); A.paused = by; A.pausedFor = null;
   A.pauseEnd = auto ? Date.now() + PAUSE_MS : 0;
-  if (auto) dropTimer = setTimeout(resume, PAUSE_MS);
+  clearTimeout(dropTimer);
+  // Auto pauses lift after PAUSE_MS; a disconnect pause re-checks when the grace period (RESUME_MS) is over, so a
+  // captain who is still there can resume and the auction never waits forever on someone who left.
+  dropTimer = setTimeout(resume, auto ? PAUSE_MS : RESUME_MS);
   say('VPL', `Paused: ${by}`); push();
 }
 function resume() {
   if (!A.paused) return;
-  // A pause expiring must not resume bidding while a captain is offline.
-  const off = A.teams.find(t => !t.online);
+  // A pause never auto-resumes while a captain is offline — but after RESUME_MS the captain who is still there
+  // may take over, so a gone opponent can not freeze the auction forever.
+  const off = A.teams.find(t => !t.online && Date.now() - (t.since || 0) < RESUME_MS);
   if (off) {
     clearTimeout(dropTimer);
-    const was = A.paused; A.paused = `${off.name} disconnected`; A.pauseEnd = 0;
-    if (was !== A.paused) push();
+    A.pauseEnd = 0;
+    // Re-check when the grace period runs out so the state (and the other captain's Resume) is pushed.
+    const waited = Date.now() - (off.since || Date.now());
+    dropTimer = setTimeout(resume, Math.max(250, RESUME_MS - waited));
+    if (A.pausedFor !== off.name) { A.pausedFor = off.name; push(); }
     return;
   }
-  clearTimeout(dropTimer); A.paused = null; A.pauseEnd = 0; arm(A.left, A.duration || A.left); say('VPL', 'Resumed'); push();
+  clearTimeout(dropTimer); A.paused = null; A.pausedFor = null; A.pauseEnd = 0; arm(A.left, A.duration || A.left); say('VPL', 'Resumed'); push();
 }
 function reset() { clearTimeout(timer); clearTimeout(dropTimer); clearChat(); A = fresh(); resync(); push(); }
 function resync() {
@@ -234,6 +264,7 @@ io.on('connection', s => {
     const i = seat();
     if (i >= 0) {
       A.teams[i].online = true; A.teams[i].since = 0; resync();
+      if (A.pausedFor === A.teams[i].name) A.pausedFor = null;
       // Rejoining during pick phase keeps the current turn if it is still playable (a rejoin never steals
       // the turn from the other captain); otherwise the turn moves to whoever can pick.
       if (A.phase === 'pick' && !(A.pickTurn != null && A.teams[A.pickTurn] && A.teams[A.pickTurn].online && canPickTeam(A.pickTurn))) {
@@ -241,7 +272,7 @@ io.on('connection', s => {
         if (A.pickTurn === null) { finish(); s.emit('history', chat); return; }
       }
     } else s.emit('me', { seat: -1 });
-    s.emit('history', chat); push();
+    s.emit('history', chat); s.emit('roster', store.listPublic()); push();
   });
   s.on('captain', id => {
     if (!me || A.phase !== 'lobby' || seat() >= 0 || A.teams.length >= 2) return;
@@ -329,7 +360,7 @@ io.on('connection', s => {
     if (i < 0) return;
     A.teams[i].online = false; A.teams[i].since = Date.now();
     if (A.phase === 'lobby') { A.teams.splice(i, 1); resync(); return push(); }
-    if (A.phase === 'live' && !A.paused) return pause(`${me.name} disconnected`, false);
+    if (A.phase === 'live' && !A.paused) return pause(A.teams[i].name, false);
     if (A.phase === 'pick') {
       const cur = A.pickTurn;
       A.pickTurn = nextPickTurn(cur);
@@ -338,6 +369,19 @@ io.on('connection', s => {
     push();
   });
 });
+// Housekeeping: a lobby or auction where every captain has been gone for ABANDON_MS resets itself, so the next
+// group never walks into someone else's abandoned game (and a restart/reconnect shows a clean lobby).
+const HOUSE_MS = Math.max(500, Math.min(15000, Math.round(ABANDON_MS / 3)));
+setInterval(() => {
+  if (!A.teams.length) return;
+  const allGone = A.teams.every(t => !t.online);
+  if (!allGone) return;
+  const oldest = Math.min(...A.teams.map(t => Date.now() - (t.since || Date.now())));
+  if (oldest < ABANDON_MS) return;
+  console.log(A.phase === 'lobby' ? 'Resetting abandoned lobby' : 'Resetting abandoned auction');
+  reset();
+}, HOUSE_MS);
+
 // ---------- admin (password protected) ----------
 const sign = exp => crypto.createHmac('sha256', ADMIN_SECRET).update(String(exp)).digest('base64url');
 const adminCookie = req => (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith('vpl_admin='))?.slice(10) || '';
@@ -352,7 +396,11 @@ function isAdmin(req) {
 const auth = (req, res, next) => isAdmin(req) ? next() : res.status(401).json({ error: 'Not signed in' });
 const busy = () => A.phase === 'live' || A.phase === 'pick';
 
-app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+app.get('/admin', (req, res) => {
+  // Admin is off unless the server was started with ADMIN_PASSWORD.
+  if (!ADMIN_PASSWORD) return res.status(503).type('html').send('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin disabled</title></head><body style="font:16px system-ui;background:#0f3d2e;color:#fff;padding:24px;line-height:1.5"><h1 style="font-size:20px">Admin disabled</h1><p>Start the server with the <code>ADMIN_PASSWORD</code> environment variable to manage players.</p><p style="color:#9fc9b6">Example: <code>ADMIN_PASSWORD=your-secret node server.js</code></p></body></html>');
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
 app.post('/api/admin/login', (req, res) => {
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Admin is disabled: set ADMIN_PASSWORD' });
   const given = crypto.createHash('sha256').update(String((req.body && req.body.password) || '')).digest();
@@ -378,6 +426,7 @@ app.post('/api/admin/players', auth, async (req, res) => {
   try {
     const r = await store.add(req.body);
     if (r.error) return res.status(r.status).json({ error: r.error });
+    io.emit('roster', store.listPublic());
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).json({ error: 'Could not save player' }); }
 });
@@ -386,6 +435,7 @@ app.put('/api/admin/players', auth, async (req, res) => {
   try {
     const r = await store.edit(req.body && req.body.original, req.body);
     if (r.error) return res.status(r.status).json({ error: r.error });
+    io.emit('roster', store.listPublic());
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).json({ error: 'Could not save changes' }); }
 });
@@ -394,6 +444,7 @@ app.delete('/api/admin/players', auth, async (req, res) => {
   try {
     const r = await store.remove(req.query.name);
     if (r.error) return res.status(r.status).json({ error: r.error });
+    io.emit('roster', store.listPublic());
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).json({ error: 'Could not remove player' }); }
 });

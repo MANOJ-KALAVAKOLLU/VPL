@@ -33,7 +33,7 @@ class Client {
 function startServer(env = {}) {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '', VPL_NEW_MS: '400', VPL_BID_MS: '300', VPL_PAUSE_MS: '600', VPL_CANCEL_MS: '800', ...env },
+    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '', VPL_NEW_MS: '400', VPL_BID_MS: '300', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '600', VPL_CANCEL_MS: '800', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   p.stdout.on('data', d => process.stdout.write('[srv] ' + d));
@@ -110,23 +110,23 @@ const sleepMs = ms => new Promise(r => setTimeout(r, ms));
   await c2.waitFor(s => !s.paused, 2000, 'auto resume after pause window');
   console.log('ok: captain pause + auto resume');
 
-  // --- a pause expiring must not resume while the other captain is offline
+  // --- a pause expiring must not resume while the other captain is offline (and names who is missing)
   c2.s.emit('pause');
   await c1.waitFor(s => s.paused === 'Cap Two', 2000, 'paused by c2');
   c1.close();
-  await c2.waitFor(s => s.paused && s.paused.includes('disconnected'), 2000, 'pause becomes disconnect pause');
+  await c2.waitFor(s => s.paused === 'Cap Two' && s.pausedFor === 'Cap One', 2000, 'pause holds and names the offline captain');
   await sleep(750);
-  assert(c2.state.paused && c2.state.paused.includes('disconnected'), 'stays paused while captain offline');
+  assert(c2.state.paused === 'Cap Two' && c2.state.pausedFor === 'Cap One' && c2.state.canResume === false, 'stays paused while captain offline');
   c1 = new Client('Cap One', 'tok-cap-1');
   await c1.connect(); c1.join();
-  await c1.waitFor(s => s.paused && s.paused.includes('disconnected'), 2000, 'c1 reconnected, still paused');
+  await c1.waitFor(s => s.paused === 'Cap Two' && !s.pausedFor && s.canResume === true, 2000, 'c1 reconnected: pause held, resume unlocked');
   c2.s.emit('resume');
   await c2.waitFor(s => !s.paused, 2000, 'resumed after captain returns');
   console.log('ok: pause does not resume while a captain is offline');
 
   // --- auto-pause on disconnect + cancel only after 5 min (800ms in test) + reconnect
   c2.close();
-  await c1.waitFor(s => s.paused && s.paused.includes('disconnected'), 2000, 'auto-pause on disconnect');
+  await c1.waitFor(s => s.paused === 'Cap Two' && s.canResume === false, 2000, 'auto-pause on disconnect, named after the team, resume locked while freshly gone');
   assert(c1.state.teams[0].opponent.online === false, 'opponent offline visible');
   c1.s.emit('cancel');
   await sleep(120);
