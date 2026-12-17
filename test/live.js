@@ -98,6 +98,7 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
   throw new Error('timeout socket ' + label + ' ' + JSON.stringify(c.state && { phase: c.state.phase, lead: c.state.lead, cur: c.state.cur && c.state.cur.name }));
 }
 
+const inc = p => p <= 200 ? 10 : p <= 500 ? 25 : p <= 1000 ? 50 : p <= 2000 ? 100 : p <= 5000 ? 200 : 500;
 const LAYOUT = `(() => {
   const r = id => { const el = $(id); if (!el) return null; const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: b.width, h: b.height, hidden: el.hidden || getComputedStyle(el).display === 'none' }; };
   const live = $('viewLive');
@@ -200,9 +201,48 @@ async function startServer() {
       await waitSock(B, biddable, 12000, 'biddable player');
       B.s.emit('bid', B.state.next);
       await A.until("S.lead === 1 && $('lead').textContent === 'Tigers leads'", 'B leads');
+      const sweep = await A.evaluate("({cls:$('pricePanel').className, anim:getComputedStyle($('pricePanel'),'::before').animationName, leadVar:getComputedStyle($('pricePanel')).getPropertyValue('--lead').trim()})");
+      assert(sweep.cls.includes('sweep') && sweep.anim === 'sweepBg' && sweep.leadVar.includes('#ffc928'), tag + ' leader colour sweeps the price card: ' + JSON.stringify(sweep));
       await sleep(220);
       const lead = await A.evaluate("({color:getComputedStyle($('lead')).color, t1:getComputedStyle($('team1')).borderTopColor, t0:getComputedStyle($('team0')).borderTopColor, cls1:$('team1').className, cls0:$('team0').className})");
       assert(lead.color === 'rgb(255, 201, 40)' && lead.t1 === 'rgb(255, 201, 40)' && lead.cls1.includes('oppLead') && !lead.cls0.includes('lead'), tag + ' leader uses team colour: ' + JSON.stringify(lead));
+
+      if (STEP >= 3) {
+        // ---- Step 3: price roll, paddle press, colour sweep, BID WAR after 4 bids
+        await waitSock(B, s => s.lead === 1, 3000, 'B leads');
+        await A.until("!$('price').classList.contains('rolling')", 'opening roll settles', 1500);
+        const p1 = await A.evaluate("$('price').textContent");
+        assert(p1 === '₹' + B.state.price.toLocaleString('en-IN'), tag + ' price settled at ' + p1);
+        const p2 = B.state.next;
+        // A taps BID while the price card is finishing its sweep: paddle press + roll up + bid accepted
+        const tap = await A.evaluate("(() => { const b = $('bidBtn'); const was = b.disabled; b.click(); return { was, hit: b.classList.contains('hit'), anim: getComputedStyle(b).animationName, nowDisabled: b.disabled }; })()");
+        assert(tap.was === false && tap.hit === true && tap.anim === 'paddleHit', tag + ' BID presses like a paddle: ' + JSON.stringify(tap));
+        await A.until("S.lead === 0 && S.price === " + p2, 'A bid #2');
+        const roll = await A.evaluate("({rolling:$('price').classList.contains('rolling'), txt:$('price').textContent, anim:getComputedStyle($('price')).animationName, leadVar:getComputedStyle($('pricePanel')).getPropertyValue('--lead').trim()})");
+        assert(roll.rolling && roll.anim === 'pricePop' && roll.leadVar.includes('#38bdf8'), tag + ' price rolls up + sweep changes to A colour: ' + JSON.stringify(roll));
+        const finalP2 = '₹' + p2.toLocaleString('en-IN');
+        await A.until("$('price').textContent === " + JSON.stringify(finalP2) + " && !$('price').classList.contains('rolling')", 'roll reaches ' + finalP2, 1200);
+        // B bids again immediately: the roll animation never blocks bidding
+        await waitSock(B, s => s.lead === 0 && s.price === p2, 3000, 'B sees A bid');
+        const p3 = B.state.next;
+        B.s.emit('bid', p3);
+        await A.until("S.lead === 1 && S.price === " + p3, 'B bid #3');
+        const finalP3 = '₹' + p3.toLocaleString('en-IN');
+        await A.until("$('price').textContent === " + JSON.stringify(finalP3), 'price reaches ' + finalP3, 1500);
+        await A.until("!$('bidBtn').disabled", 'A can bid back right after B bid');
+        await A.evaluate("$('bidBtn').click(); true");
+        await A.until("S.bids === 4 && S.lead === 0 && !$('war').hidden", 'BID WAR after 4 bids');
+        const war = await A.evaluate("({txt:$('war').textContent.replace(/\\s+/g,' ').trim(), panelCls:$('pricePanel').className, anim:getComputedStyle($('war')).animationName, hidden:$('war').hidden, fits:$('war').getBoundingClientRect().bottom <= $('pricePanel').getBoundingClientRect().bottom + 2, bids:S.bids, price:$('price').textContent})");
+        assert(war.txt.includes('BID WAR') && war.txt.includes('4') && war.panelCls.includes('war') && war.anim === 'warPulse' && !war.hidden && war.fits, tag + ' BID WAR shows after 4 bids: ' + JSON.stringify(war));
+        await V.until("!$('war').hidden && $('pricePanel').classList.contains('war')", 'spectator sees BID WAR');
+        await sleep(330);
+        await A.shot(tag + '-bid-war.png');
+        const gw = await A.evaluate(LAYOUT); checkLayout(gw, tag + ' war', vw, vh);
+        // B takes the lead once more so the sale below still belongs to Tigers
+        B.s.emit('bid', B.state.next);
+        await A.until("S.lead === 1 && S.bids === 5", 'B bid #5');
+        console.log('ok: price rolls up, paddle press works, leader colour sweeps, BID WAR at 4 bids (captain + spectator)');
+      }
 
       // sale uses team colour + emoji on SOLD screen
       if (STEP >= 1) {

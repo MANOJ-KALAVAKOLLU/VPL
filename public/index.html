@@ -75,9 +75,17 @@ input{font:inherit;color:var(--text)}
 .fact{min-width:0}
 .fact dt{margin:0;font-size:9.5px;line-height:1.1;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#8fb8a6}
 .fact dd{margin:1px 0 0;font-size:12px;line-height:1.25;color:#e6f5ee;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.pricePanel{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px 10px 7px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 10px;position:relative;overflow:hidden}
-.price{font-size:clamp(34px,11vw,42px);font-weight:900;line-height:1;color:var(--gold);letter-spacing:-1px;white-space:nowrap}
-.priceMeta{text-align:right;min-width:0}
+.pricePanel{--lead:#245943;--lead-tint:transparent;flex:none;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--lead);border-radius:12px;padding:5px 10px 7px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 10px;position:relative;overflow:hidden;transition:border-color .2s}
+.pricePanel::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 5%,var(--lead-tint) 48%,transparent 92%);transform:translateX(-100%);opacity:0}
+.pricePanel.sweep::before{animation:sweepBg .72s ease-out}
+@keyframes sweepBg{0%{transform:translateX(-100%);opacity:1}100%{transform:translateX(100%);opacity:0}}
+.price{font-size:clamp(34px,11vw,42px);font-weight:900;line-height:1;color:var(--gold);letter-spacing:-1px;white-space:nowrap;position:relative;z-index:1}
+.price.rolling{animation:pricePop .3s ease-out}
+@keyframes pricePop{0%{transform:scale(1.1);text-shadow:0 0 18px rgba(255,201,40,.65)}100%{transform:scale(1)}}
+.pricePanel.war .price{color:#ffb020;text-shadow:0 0 16px rgba(255,120,40,.5)}
+.priceMeta{text-align:right;min-width:0;position:relative;z-index:1}
+.warBadge{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:1px 8px;border-radius:999px;background:linear-gradient(90deg,#ff5c5c,#ff9f1a);color:#1a0b05;font-size:10.5px;font-weight:900;letter-spacing:.4px;line-height:1.5;white-space:nowrap;animation:warPulse .8s ease-in-out infinite}
+@keyframes warPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,100,60,.55)}50%{transform:scale(1.07);box-shadow:0 0 0 5px rgba(255,100,60,0)}}
 .lead{font-size:13px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dceee5}
 .lead.good{color:var(--green)}
 .lead.bad{color:var(--red)}
@@ -185,8 +193,10 @@ input{font:inherit;color:var(--text)}
 .bidHint.good{color:var(--green)}
 .bidHint.bad{color:var(--red)}
 .bidHint.warn{color:var(--gold)}
-.bidBtn{width:100%;height:64px;border:0;border-radius:14px;background:var(--gold);color:#10241c;font-size:24px;font-weight:900;letter-spacing:.2px;display:flex;align-items:center;justify-content:center}
-.bidBtn:active{filter:brightness(.95)}
+.bidBtn{width:100%;height:64px;border:0;border-radius:14px;background:var(--gold);color:#10241c;font-size:24px;font-weight:900;letter-spacing:.2px;display:flex;align-items:center;justify-content:center;transition:transform .07s ease,filter .07s ease,box-shadow .07s ease}
+.bidBtn:active:not(:disabled){transform:translateY(3px) scale(.975);filter:brightness(.93);box-shadow:inset 0 4px 10px rgba(0,0,0,.35)}
+.bidBtn.hit{animation:paddleHit .24s ease-out}
+@keyframes paddleHit{0%{transform:translateY(0) scale(1)}30%{transform:translateY(4px) scale(.962) rotate(-.7deg)}65%{transform:translateY(1px) scale(1.012) rotate(.2deg)}100%{transform:translateY(0) scale(1)}}
 .bidBtn:disabled{background:#1b3d2e;color:#87ab99;border:1px solid #2c5a46}
 .bidBtn.pending{opacity:.7}
 #soldFx{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,12,8,.72);pointer-events:none}
@@ -273,7 +283,7 @@ input{font:inherit;color:var(--text)}
       </section>
       <section id="pricePanel" class="pricePanel">
         <div id="price" class="price">₹0</div>
-        <div class="priceMeta"><div id="lead" class="lead">No bids yet</div><div id="clock" class="clock">—</div></div>
+        <div class="priceMeta"><div id="lead" class="lead">No bids yet</div><div id="clock" class="clock">—</div><div id="war" class="warBadge" hidden>🔥 BID WAR <span id="warBids">4</span></div></div>
         <div class="timerTrack"><div id="timerFill" class="timerFill"></div></div>
       </section>
       <div id="midArea" class="midArea">
@@ -364,6 +374,27 @@ function slideInPlayer() {
   const el = $('playerCard'); if (!el) return;
   el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
   clearTimeout(playerAnimTimer); playerAnimTimer = setTimeout(() => el.classList.remove('enter'), 480);
+}
+const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+let shownPrice = 0, displayedPrice = 0, pricePlayer = null, priceRaf = 0, lastLead = null, sweepTimer = 0, hitTimer = 0;
+function setPrice(value, animate) {
+  cancelAnimationFrame(priceRaf);
+  const el = $('price');
+  if (!animate || reduceMotion() || value === displayedPrice) { shownPrice = displayedPrice = value; setText(el, fmt(value)); el.classList.remove('rolling'); return; }
+  const from = displayedPrice, to = value, t0 = performance.now();
+  shownPrice = displayedPrice = to;
+  el.classList.remove('rolling'); void el.offsetWidth; el.classList.add('rolling');
+  const step = now => {
+    const k = Math.min(1, (now - t0) / 300), e = 1 - Math.pow(1 - k, 3);
+    setText(el, fmt(k < 1 ? Math.round(from + (to - from) * e) : to));
+    if (k < 1) priceRaf = requestAnimationFrame(step); else el.classList.remove('rolling');
+  };
+  priceRaf = requestAnimationFrame(step);
+}
+function sweepPanel() {
+  const panel = $('pricePanel'); if (!panel) return;
+  panel.classList.remove('sweep'); void panel.offsetWidth; panel.classList.add('sweep');
+  clearTimeout(sweepTimer); sweepTimer = setTimeout(() => panel.classList.remove('sweep'), 800);
 }
 function paintTeam(el, color) { if (!el) return; el.style.setProperty('--tc', color); el.style.setProperty('--tint', rgba(color, .14)); el.style.setProperty('--tint2', rgba(color, .26)); el.style.setProperty('--glow', rgba(color, .3)); }
 function loadIdentity() {
@@ -498,6 +529,7 @@ s.on('state', x => {
   cancelEnds = o && !o.online && o.cancelIn > 0 ? Date.now() + o.cancelIn * 1000 : 0;
   if (x.cur && x.cur.name !== lastCur) { lastCur = x.cur.name; iBid = false; }
   if (!x.cur) { lastCur = null; iBid = false; }
+  if (x.phase !== 'live') { pricePlayer = null; lastLead = null; shownPlayer = ''; }
   if (x.phase === 'live' && x.lead === seat && seat >= 0) iBid = true;
   if (prevS && x.phase === 'live' && prevS.phase === 'live' && prevS.cur && x.cur && prevS.cur.name === x.cur.name && prevS.lead === seat && x.lead !== seat && x.lead !== null) flashOutbid();
   if (x.phase !== 'live') closePauseConfirm();
@@ -600,11 +632,27 @@ function renderLive() {
       $('facts').innerHTML = facts.map(f => '<div class="fact"><dt>' + f[1] + '</dt><dd>' + esc(f[2]) + '</dd></div>').join('');
     }
   }
-  setText($('price'), fmt(S.price));
+  const newPlayer = p.name !== pricePlayer;
+  if (newPlayer || S.price !== shownPrice) { if (newPlayer) pricePlayer = p.name; setPrice(S.price, !newPlayer); }
   const lead = $('lead');
   setText(lead, S.lead === null ? 'No bids yet' : (S.lead === seat ? 'You are leading' : S.teams[S.lead].name + ' leads'));
   lead.className = 'lead' + (S.lead === seat ? ' good' : S.lead !== null ? ' bad' : '');
   lead.style.color = S.lead === null ? '' : teamColor(S.teams[S.lead], S.lead);
+  const panel = $('pricePanel');
+  if (S.lead !== lastLead) {
+    const prevLead = lastLead; lastLead = S.lead;
+    if (S.lead === null) { panel.style.setProperty('--lead', '#245943'); panel.style.setProperty('--lead-tint', 'transparent'); }
+    else {
+      const col = teamColor(S.teams[S.lead], S.lead);
+      panel.style.setProperty('--lead', col); panel.style.setProperty('--lead-tint', rgba(col, .42));
+      if (prevLead !== null && prevLead !== undefined && !newPlayer) sweepPanel();
+      else if (prevLead === null && !newPlayer) sweepPanel();
+    }
+  }
+  const atWar = S.bids >= 4 && S.lead !== null;
+  $('war').hidden = !atWar;
+  setText($('warBids'), String(S.bids || 0));
+  panel.classList.toggle('war', atWar);
   renderLiveStatus(); renderDock(); updateTimer();
 }
 function renderTeams() {
@@ -781,7 +829,11 @@ function placeBid() {
 }
 $('bidBtn').onclick = () => {
   if (!S) return;
-  if (S.phase === 'live') placeBid();
+  if (S.phase === 'live') {
+    const btn = $('bidBtn');
+    if (!btn.disabled) { btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit'); clearTimeout(hitTimer); hitTimer = setTimeout(() => btn.classList.remove('hit'), 260); }
+    placeBid();
+  }
 };
 $('activityFeed').onclick = () => { if (S && S.phase === 'live') openSheet('chat'); };
 function openPauseConfirm() { pauseConfirmOpen = true; renderLiveStatus(); }

@@ -54,7 +54,7 @@ const pub = p => p && ({ name: p.name, role: p.role, foreign: p.foreign, base: p
 function view() {
   const now = Date.now();
   const next = A.cur ? nextPrice() : 0;
-  return { phase: A.phase, round: A.round, cur: pub(A.cur), price: A.price, lead: A.lead, paused: A.paused,
+  return { phase: A.phase, round: A.round, cur: pub(A.cur), price: A.price, lead: A.lead, paused: A.paused, bids: A.bids || 0,
     left: A.left, remaining: A.queue.length, unsold: A.unsold.map(pub), endsIn: A.paused ? A.left : Math.max(0, A.end - now),
     pauseLeft: A.paused && A.pauseEnd ? Math.max(0, A.pauseEnd - now) : null,
     duration: A.duration || 0,
@@ -94,7 +94,7 @@ function next() {
   if (A.teams.every(t => t.squad.length >= MAX)) return finish();
   if (!A.queue.length && A.round === 1) { A.round = 2; A.queue = order(A.unsold); A.unsold = []; }
   if (!A.queue.length) return finish();
-  A.cur = A.queue.shift(); A.price = A.cur.base; arm(NEW_MS); push();
+  A.cur = A.queue.shift(); A.price = A.cur.base; A.bids = 0; arm(NEW_MS); push();
 }
 function sell() {
   if (A.lead === null) { A.unsold.push(A.cur); say('VPL', `${A.cur.name} unsold`); }
@@ -188,7 +188,7 @@ io.on('connection', s => {
     if (A.lead === i) return done({ ok: false, reason: 'leading' });
     if (price !== nextPrice()) return done({ ok: false, reason: 'stale' });
     if (!fits(A.teams[i], A.cur, price)) return done({ ok: false, reason: 'limit' });
-    A.price = price; A.lead = i; arm(BID_MS); push();
+    A.price = price; A.lead = i; A.bids = (A.bids || 0) + 1; arm(BID_MS); push();
     done({ ok: true });
   });
   s.on('pause', () => {
