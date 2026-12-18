@@ -17,7 +17,7 @@ const CHROME = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C
   assert(CHROME, 'Chrome/Edge not found');
   const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '6000', VPL_BID_MS: '1500', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '900', VPL_CANCEL_MS: '1200' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '6000', VPL_BID_MS: '1500', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '900', VPL_CANCEL_MS: '1200' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));

@@ -27,7 +27,7 @@ async function waitUp(port, srv) {
 async function startServer(env = {}, port) {
   port = port || (portSeq++);
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT,
-    env: { ...process.env, PORT: String(port), ADMIN_PASSWORD: 'qa-secret', DATABASE_URL: '', VPL_NEW_MS: '180000', VPL_BID_MS: '180000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), ...env }, stdio: 'ignore' });
+    env: { ...process.env, PORT: String(port), ADMIN_PASSWORD: 'qa-secret', DATABASE_URL: '', VPL_NEW_MS: '180000', VPL_BID_MS: '180000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), ...env }, stdio: 'ignore' });
   await waitUp(port, srv);
   return { port, srv, stop() { try { srv.kill(); } catch (e) {} } };
 }
@@ -119,7 +119,9 @@ const SMALL_SEL = '.tab, #bidBtn, #reactBar .reactBtn, #installBtn, #pauseBtn, #
 const LIVE_GEO = `(() => {
   const R = id => { const el = typeof id === 'string' ? $(id) : id; if (!el) return null; const b = el.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
   const vis = el => { if (!el) return false; const cs = getComputedStyle(el); const b = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && b.width > 0 && b.height > 0; };
-  const small = []; document.querySelectorAll(${JSON.stringify(SMALL_SEL)}).forEach(el => { if (!vis(el) || el.closest('[hidden]')) return; const b = el.getBoundingClientRect(); if (b.width < 47.5 || b.height < 47.5) small.push({ id: el.id || el.className, w: Math.round(b.width), h: Math.round(b.height) }); });
+  const small = []; const add = (el, min) => { if (!el || !vis(el) || el.closest('[hidden]')) return; const b = el.getBoundingClientRect(); if (b.width < min - 0.5 || b.height < min - 0.5) small.push({ id: el.id || el.className, w: Math.round(b.width), h: Math.round(b.height), min }); };
+  document.querySelectorAll('#infoBtn, #pauseBtn, .iconBtn').forEach(el => add(el, 44));   // header icons (44 by request)
+  document.querySelectorAll('.tab, #bidBtn, #reactBar .reactBtn, #cancelBtn, .hdrBtn, #pauseConfirm button, #activityFeed').forEach(el => add(el, 48));
   const bid = $('bidBtn'), br = bid.getBoundingClientRect(), hit = document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
   return { vw: innerWidth, vh: innerHeight, docW: document.documentElement.scrollWidth, docH: document.documentElement.scrollHeight,
     liveScroll: $('viewLive').scrollHeight, liveClient: $('viewLive').clientHeight,
@@ -161,8 +163,8 @@ const PICK_GEO = `(() => {
     listBottom: btns.length ? Math.round(Math.max(...btns.map(b => b.getBoundingClientRect().bottom))) : 0 };
 })()`;
 
-const VIEWPORTS = [[390, 844], [320, 568], [360, 640], [844, 390], [667, 375]];
-const SMALL_VIEWPORTS = [[390, 844], [320, 568], [844, 390], [667, 375]];
+const VIEWPORTS = [[390, 844], [320, 607], [320, 568], [360, 640], [844, 390], [667, 375]];
+const SMALL_VIEWPORTS = [[390, 844], [320, 607], [320, 568], [844, 390], [667, 375]];
 const WK = 'WK · BAT', RAW = 'WK-BAT';
 
 // ---------------- Scenario 1: identity, live layouts, targets, sheets, XSS/emoji chat, bid UI, pause UI ----------------
@@ -353,7 +355,7 @@ async function scenario1() {
 // ---------------- Scenario done: done view in every viewport, awards, poster, WK · BAT in squads + summary ----------------
 async function scenarioDone() {
   const errors = [];
-  const S = await startServer({ VPL_NEW_MS: '1200', VPL_BID_MS: '1200', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '1200', VPL_BID_MS: '1200', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   await setRoster(S.port, [
     { name: 'Keeper One', role: RAW, base: 100, foreign: 0 },
     { name: 'Bat One', role: 'BAT', base: 100, foreign: 0 },
@@ -525,7 +527,7 @@ async function scenario2() {
 // ---------------- Scenario 3: pick phase UI, alternation, offline captain, WK · BAT in the pick list ----------------
 async function scenario3() {
   const errors = [];
-  const S = await startServer({ VPL_NEW_MS: '700', VPL_BID_MS: '600', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '700', VPL_BID_MS: '600', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '60000', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   await setRoster(S.port, [
     { name: 'Pick Keeper', role: RAW, base: 100, foreign: 0 },
     { name: 'Pick Catcher', role: RAW, base: 100, foreign: 0 },
@@ -555,13 +557,13 @@ async function scenario3() {
     assert(p0.info === 'You need 11 more players — tap one at base price.', 'pick info tells A how many are needed: ' + p0.info);
     assert(p0.n === 4 && p0.enabled === 4 && p0.small === 0, 'A sees 4 enabled 48px+ pick buttons: ' + JSON.stringify({ n: p0.n, enabled: p0.enabled, small: p0.small }));
     assert(p0.texts.some(t => t.includes(WK)) && !p0.texts.join(' ').includes(RAW), 'pick list labels the role "' + WK + '": ' + JSON.stringify(p0.texts));
-    assert(await A.evaluate("$('bidBtn').disabled === true && $('bidHint').textContent === 'Pick phase — choose an unsold player'"), 'BID is replaced by the pick hint: ' + p0.hint);
+    assert(await A.evaluate("$('bidBtn').hidden === true && /auto-pick in \\d+s/.test($('bidHint').textContent) && /Auto-pick in \\d+s/.test($('pickTimer').textContent)"), 'BID is hidden in the pick phase and the 30s auto-pick clock shows: ' + p0.hint);
     for (const [vw, vh] of SMALL_VIEWPORTS) {
       await A.setViewport(vw, vh);
       const p = await A.evaluate(PICK_GEO);
       assert(p.docW <= vw && p.docH <= vh, `pick ${vw}x${vh} no page scroll: ` + JSON.stringify({ docW: p.docW, docH: p.docH }));
       assert(p.infoRect.t >= -1 && p.infoRect.b <= p.list.t + 1 && p.list.t >= -1 && p.list.b <= p.dock.t + 1 && p.dock.b <= vh + 1, `pick view fits ${vw}x${vh}: ` + JSON.stringify({ info: p.infoRect, list: p.list, dock: p.dock, docH: p.docH }));
-      assert(p.list.h >= 100 && p.bid.h >= 48 && p.bid.b <= vh + 1, `pick list + BID visible at ${vw}x${vh}: ` + JSON.stringify({ list: p.list, bid: p.bid }));
+      assert(p.list.h >= 100 && p.bid.h === 0, `pick list shown and BID hidden at ${vw}x${vh}: ` + JSON.stringify({ list: p.list, bid: p.bid }));
       assert(p.list.t >= -1 && p.list.b <= p.dock.t + 1 && p.listScroll >= p.listClient, `pick list box sits above the dock and scrolls if needed at ${vw}x${vh}: ` + JSON.stringify({ list: p.list, dock: p.dock, scroll: p.listScroll, client: p.listClient }));
       assert(!p.bodyText.includes(RAW), `pick view at ${vw}x${vh} never shows "${RAW}"`);
       if (vw === 320 || vw === 844 || vw === 667) await A.shot(`qa-pick-${vw}x${vh}.png`);

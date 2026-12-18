@@ -42,7 +42,7 @@ input{font:inherit;color:var(--text)}
 .conn{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:var(--green);padding:0 3px;white-space:nowrap}
 .conn:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .conn.off{color:var(--gold)}
-.iconBtn{width:48px;height:48px;min-height:48px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:10px;color:#dceee5;padding:0}
+.iconBtn{width:44px;height:44px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--line);border-radius:10px;color:#dceee5;font-size:18px;padding:0;line-height:1}
 .iconBtn:active{background:var(--card)}
 .stage{flex:1;min-height:0;overflow:hidden;padding:6px calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));display:flex}
 .view{flex:1;min-width:0;min-height:0}
@@ -100,14 +100,15 @@ input{font:inherit;color:var(--text)}
 .lead{grid-row:1;font-size:13px;font-weight:800;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dceee5}
 .lead.good{color:var(--green)}
 .lead.bad{color:var(--red)}
-.call{position:absolute;right:0;bottom:0;height:15px;line-height:15px;font-size:11px;font-weight:900;letter-spacing:.35px;color:#ffb347;white-space:nowrap;text-transform:uppercase}
-.call[hidden]{display:none}
-.pricePanel.twice .call{color:#ff8f8f}
+#call{position:absolute;right:0;bottom:0;height:15px;line-height:15px;font-size:11px;font-weight:900;letter-spacing:.35px;color:#ffb347;white-space:nowrap;text-transform:uppercase}
+#call[hidden]{display:none}
+.pricePanel.twice #call{color:#ff8f8f}
 .ringWrap{grid-area:ring;position:relative;width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;z-index:1}
 .ringSvg{width:56px;height:56px;display:block;overflow:visible}
 .ringTrack{fill:none;stroke:#123a2b;stroke-width:5}
 .ringArc{fill:none;stroke:var(--gold);stroke-width:5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:30px 30px;transition:stroke-dashoffset .22s linear,stroke .2s}
-.pricePanel.call .ringArc{stroke:#ff9f1a}
+/* Panel state while "Going once!" shows — named `count` so it can never collide with the #call text element. */
+.pricePanel.count .ringArc{stroke:#ff9f1a}
 .pricePanel.twice .ringArc{stroke:var(--danger)}
 .clock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;color:#f2fff8;line-height:1;font-variant-numeric:tabular-nums}
 .pricePanel.twice .clock{color:#ff9a9a}
@@ -275,6 +276,7 @@ input{font:inherit;color:var(--text)}
 @media (max-height:620px) and (orientation:portrait){
   .stage{padding-top:4px;padding-bottom:2px}
   .pricePanel{--priceH:66px}
+  .lobbyCard{justify-content:flex-start;overflow-y:auto;gap:4px;padding-top:2px}
   .live{gap:4px}
   .facts dd{-webkit-line-clamp:1}
   .playerCard{padding:4px 8px 5px}
@@ -364,28 +366,31 @@ body.kbd .bidHint{height:15px;line-height:15px}
 /* ---- Player hub: full-screen player list, team dashboards and my squad (available in every phase) ---- */
 .hub{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;gap:6px;background:var(--bg);padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
 .hubTopRow{flex:none;display:flex;align-items:center;gap:6px;min-height:48px}
-.hubTabs{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.hubTabs{flex:1;min-width:0;display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:2px}
 .hubTabs::-webkit-scrollbar{display:none}
 .hubTab{flex:none;min-height:48px;min-width:52px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12.5px;font-weight:800;white-space:nowrap}
 .hubTab.on{background:var(--gold);border-color:var(--gold);color:#10241c}
 .hubClose{flex:none;width:48px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:#fff;font-size:17px;font-weight:900}
 .hubSearch{flex:none;height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:#fff;font-size:16px;outline:none}
 .hubSearch:focus{border-color:var(--gold)}
-.hubRoles{flex:none;display:flex;flex-wrap:wrap;gap:4px}
-.roleChip{min-height:48px;min-width:56px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12px;font-weight:800}
+.hubRoles{flex:none;display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:2px}
+.roleChip{flex:none;min-height:48px;min-width:56px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12px;font-weight:800}
 .roleChip.on{background:var(--green);border-color:var(--green);color:#07150f}
 .hubBody{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:5px}
 .hubEmpty{flex:none;margin:0;font-size:13px;color:var(--muted);text-align:center;padding:10px}
-.pRow{display:flex;align-items:center;gap:7px;padding:3px 8px 3px 3px;border-radius:10px;background:var(--panel);border:1px solid var(--line);min-height:54px}
-.pRow .pName{flex:1;min-width:0;font-size:14px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pRow{display:flex;flex-direction:column;gap:2px;padding:5px 9px;border-radius:10px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.pRowTop{display:flex;align-items:center;gap:7px;min-width:0}
+.pRow .pName{flex:1 1 auto;min-width:0;font-size:14px;font-weight:800;color:#fff;white-space:normal;overflow-wrap:anywhere}
 .pRole{flex:none;font-size:10.5px;font-weight:900;color:#0b241b;background:var(--rc,#9dc4b3);border-radius:6px;padding:3px 7px;white-space:nowrap}
-.pMeta{flex:none;font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap;text-align:right}
-.pOwner{flex:none;max-width:92px;font-size:11px;font-weight:800;border-radius:6px;padding:3px 7px;background:rgba(157,196,179,.16);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pMeta{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;font-weight:700;color:var(--muted)}
+.pMetaText{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pOwner{flex:none;max-width:100px;font-size:11px;font-weight:800;border-radius:6px;padding:3px 7px;background:rgba(157,196,179,.16);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pOwner.sold{background:rgba(46,224,139,.2)}
 .pOwner.unsold{background:rgba(157,196,179,.14);color:var(--muted)}
-.pStar{flex:none;width:48px;height:48px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:18px;line-height:1}
+.pStar{flex:none;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:18px;line-height:1}
 .pStar.on{color:var(--gold);border-color:var(--gold)}
-.twoCol{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+/* Both team cards stacked so no value is cut off. */
+.twoCol{flex:none;display:flex;flex-direction:column;gap:7px}
 .dashCard{--tc:#2ee08b;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--tc);border-radius:11px;padding:7px 9px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .dashName{font-size:13.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dashRow{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;font-weight:700;color:#cfe9dd;white-space:nowrap;overflow:hidden}
@@ -398,6 +403,9 @@ body.kbd .bidHint{height:15px;line-height:15px}
 .hubSection{flex:none;font-size:11px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin-top:3px}
 .slotLine{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:700;color:#dceee5;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:5px 9px;min-height:30px;align-items:center}
 .hubRoleHead{font-size:12px;font-weight:900;color:var(--gold);margin-top:2px}
+.pickTimer{font-size:12px;font-weight:800;color:var(--gold);margin:1px 0 0;min-height:15px}
+.pcnt{font-style:normal;font-size:9px;font-weight:900;vertical-align:super;color:var(--gold)}
+.installBtn{max-width:280px;margin:4px auto 0;min-height:44px;border:1px solid var(--line);border-radius:10px;color:var(--muted)}
 /* Short landscape drawer (little room between the price card and the tabs): keep the chat usable. */
 body.tightSheet .sheetGrip{height:5px}
 body.tightSheet #paneChat{gap:2px;padding-bottom:4px}
@@ -420,9 +428,9 @@ body.tightSheet #paneChat .log{height:26px}
     <div class="brandWrap"><span class="brand">VPL</span><span id="roundInfo" class="roundInfo"></span></div>
     <div class="topActions">
       <span id="conn" class="conn off">Connecting…</span>
-      <button id="infoBtn" class="hdrBtn" type="button" aria-label="Players and teams" title="Players, teams and my squad">👥</button>
+      <button id="infoBtn" class="iconBtn" type="button" aria-label="Players and teams" title="Players, teams and my squad">👥</button>
       <div id="pauseWrap" class="pauseWrap">
-        <button id="pauseBtn" class="hdrBtn" type="button" hidden>Pause</button>
+        <button id="pauseBtn" class="iconBtn" type="button" hidden aria-label="Pause the auction" title="Pause">⏸</button>
         <div id="pauseConfirm" class="pauseConfirm" hidden>
           <span>Pause?</span>
           <button id="pauseYes" class="hdrBtn gold" type="button">Confirm</button>
@@ -430,9 +438,6 @@ body.tightSheet #paneChat .log{height:26px}
         </div>
       </div>
       <button id="cancelBtn" class="hdrBtn danger" type="button" hidden>Cancel</button>
-      <button id="installBtn" class="iconBtn" type="button" aria-label="Install app" title="Install app">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-      </button>
     </div>
   </header>
   <main id="stage" class="stage">
@@ -453,6 +458,7 @@ body.tightSheet #paneChat .log{height:26px}
           <div class="idBtns"><button id="idSubmit" class="primaryBtn" type="submit">Enter auction</button>
           <button id="idCancel" class="ghostBtn" type="button">Back</button></div>
         </form>
+        <button id="installBtn" class="ghostBtn installBtn" type="button" aria-label="Install app" hidden>📲 Install the app</button>
       </div>
     </section>
     <section id="viewLive" class="view live" hidden>
@@ -503,7 +509,7 @@ body.tightSheet #paneChat .log{height:26px}
       </div>
     </section>
     <section id="viewPick" class="view pick" hidden>
-      <div class="pickHead"><h2>Pick a player</h2><p id="pickInfo" class="pickInfo"></p></div>
+      <div class="pickHead"><h2>Pick a player</h2><p id="pickTimer" class="pickTimer"></p><p id="pickInfo" class="pickInfo"></p></div>
       <div id="pickList" class="pickList"></div>
       <div class="liveBottom"><button id="pickCancel" class="outlineBtn danger" type="button" hidden>Cancel</button></div>
     </section>
@@ -1097,11 +1103,14 @@ function setHint(text, cls) {
 function renderLiveStatus() {
   if (!S || S.phase !== 'live') { $('pauseBtn').hidden = true; $('cancelBtn').hidden = true; $('pauseConfirm').hidden = true; return; }
   const t = S.teams[seat];
-  // Pause is always on screen for a captain; it greys out as "Pause (0)" once both pauses are spent.
+  // Pause is a small header icon for captains; it greys out and shows how many pauses are left (0 when spent).
   const used = !t || t.pauses <= 0;
-  $('pauseBtn').hidden = seat < 0 || !t;
-  $('pauseBtn').disabled = !!S.paused || used;
-  setText($('pauseBtn'), used ? 'Pause (0)' : (t.pauses === 1 ? 'Pause (1)' : 'Pause'));
+  const btn = $('pauseBtn');
+  btn.hidden = seat < 0 || !t;
+  btn.disabled = !!S.paused || used;
+  btn.innerHTML = '⏸' + (t && t.pauses <= 1 ? '<i class="pcnt">' + Math.max(0, t.pauses) + '</i>' : '');
+  btn.setAttribute('aria-label', used ? 'Pause the auction (no pauses left)' : 'Pause the auction (' + t.pauses + ' left)');
+  btn.title = used ? 'Pause (0)' : 'Pause (' + t.pauses + ')';
   $('cancelBtn').hidden = !(seat >= 0 && !!S.paused && cancelReady);
   $('pauseConfirm').hidden = !pauseConfirmOpen;
 }
@@ -1110,14 +1119,32 @@ function pickBid() {
   if (S.teams.length === 2 && S.teams.some(x => !x.online)) return { label: 'BID', disabled: true, hint: 'Opponent offline', hintClass: 'warn' };
   return { label: 'BID', disabled: true, hint: 'Pick phase — choose an unsold player', hintClass: 'warn' };
 }
+function pickHint() {
+  const secs = S.pickLeft == null ? null : Math.max(0, Math.ceil(S.pickLeft / 1000));
+  const who = S.pickTurn != null ? S.teams[S.pickTurn] : null;
+  const clock = secs == null ? '' : ' · auto-pick in ' + secs + 's';
+  if (seat < 0) return { hint: (who ? 'Waiting for ' + who.name + ' to pick' : 'Pick phase') + clock, cls: 'muted', timer: secs == null ? '' : 'Auto-pick in ' + secs + 's' };
+  if (S.pickTurn === seat) return { hint: 'Tap a player at base price' + clock, cls: 'warn', timer: 'Auto-pick in ' + secs + 's' };
+  if (who && !who.online) return { hint: who.name + ' is offline' + clock, cls: 'warn', timer: 'Auto-pick in ' + secs + 's' };
+  return { hint: 'Waiting for ' + (who ? who.name : 'the other captain') + clock, cls: 'muted', timer: secs == null ? '' : 'Waiting · ' + secs + 's' };
+}
 function renderDock() {
   if (!S) return;
   const area = $('bidArea');
   if (S.phase !== 'live') { $('pauseBtn').hidden = true; $('cancelBtn').hidden = true; $('pauseConfirm').hidden = true; }
   if (S.phase === 'done' || S.phase === 'lobby') { area.hidden = true; return; }
   area.hidden = false;
-  const b = S.phase === 'live' ? bidInfo() : pickBid();
   const btn = $('bidBtn');
+  // Pick phase: BID is hidden — the list is the control and the dock shows the 30s auto-pick clock.
+  if (S.phase === 'pick') {
+    btn.hidden = true;
+    const b = pickHint();
+    setHint(b.hint, b.cls);
+    setText($('pickTimer'), b.timer || '');
+    return;
+  }
+  btn.hidden = false;
+  const b = S.phase === 'live' ? bidInfo() : pickBid();
   setText(btn, b.label);
   if (btn.disabled !== !!b.disabled) btn.disabled = !!b.disabled;
   setClass(btn, 'pending', pendingBid && S.phase === 'live');
@@ -1212,7 +1239,7 @@ function updateTimer() {
     setText(clock, String(sec));
     setText(call, S.pauseLeft === null ? 'Paused' : 'Paused ' + fmtTime(Math.max(0, pEnds - Date.now())));
     call.hidden = false;
-    setClass(panel, 'call', false); setClass(panel, 'twice', false); setClass(panel, 'beat', false);
+    setClass(panel, 'count', false); setClass(panel, 'twice', false); setClass(panel, 'beat', false);
     return;
   }
   const once = dur > 5000 && remain <= 5000, twice = dur > 3000 && remain <= 3000;
@@ -1221,13 +1248,13 @@ function updateTimer() {
   if (S.preview) {
     setText(call, 'Next up!');
     call.hidden = false;
-    setClass(panel, 'call', false); setClass(panel, 'twice', false); setClass(panel, 'beat', false);
+    setClass(panel, 'count', false); setClass(panel, 'twice', false); setClass(panel, 'beat', false);
     setHint('Next up: ' + S.preview.name + ' · bidding opens in ' + sec + 's', 'muted');
     return;
   }
   setText(call, twice ? 'Going twice!' : once ? 'Going once!' : '');
   call.hidden = !(once || twice);
-  setClass(panel, 'call', once && !twice); setClass(panel, 'twice', twice); setClass(panel, 'beat', twice);
+  setClass(panel, 'count', once && !twice); setClass(panel, 'twice', twice); setClass(panel, 'beat', twice);
 }
 function tick() {
   if (!S) return;
@@ -1236,9 +1263,12 @@ function tick() {
     if (Date.now() >= cancelEnds) { cancelEnds = 0; cancelReady = true; renderLiveStatus(); renderDock(); }
     else { const b = bidInfo(); setHint(b.hint + ' · cancel ' + fmtTime(cancelEnds - Date.now()), b.hintClass); }
   }
-  if (S.phase === 'pick' && cancelEnds) {
-    if (Date.now() >= cancelEnds) { cancelEnds = 0; cancelReady = true; renderPick(); renderDock(); }
-    else setHint('Opponent offline · cancel ' + fmtTime(cancelEnds - Date.now()), 'warn');
+  if (S.phase === 'pick') {
+    const b = pickHint(); setHint(b.hint, b.cls); setText($('pickTimer'), b.timer || '');
+    if (cancelEnds) {
+      if (Date.now() >= cancelEnds) { cancelEnds = 0; cancelReady = true; renderPick(); renderDock(); }
+      else setHint('Opponent offline · cancel ' + fmtTime(cancelEnds - Date.now()), 'warn');
+    }
   }
 }
 setInterval(tick, 250);
@@ -1448,15 +1478,19 @@ function ownerCell(name) {
   return { cls: '', text: 'Upcoming', price: 0 };
 }
 function roleTint(r) { return ({ BAT: '#ff9f43', WK: '#2ee08b', 'WK-BAT': '#2ee08b', FAST: '#38bdf8', SPIN: '#c084fc', AR: '#ffc928' })[r] || '#9dc4b3'; }
+// Two-line row: full name (and status) on top, role / price / owner below.
 function playerRow(p) {
   const own = ownerCell(p.name);
-  const base = (own.price ? fmt(own.price) + ' · base ' + fmt(p.base) : 'Base ' + fmt(p.base)) + (p.foreign ? ' · Foreign' : '');
+  const price = own.price ? fmt(own.price) + ' (base ' + fmt(p.base) + ')' : 'Base ' + fmt(p.base);
+  const stars_ = stars.has(p.name);
   return '<div class="pRow">'
-    + '<button class="pStar' + (stars.has(p.name) ? ' on' : '') + '" type="button" data-name="' + esc(p.name) + '" aria-label="Watchlist ' + esc(p.name) + '" aria-pressed="' + (stars.has(p.name) ? 'true' : 'false') + '">' + (stars.has(p.name) ? '★' : '☆') + '</button>'
-    + '<span class="pName">' + esc(p.name) + '</span>'
-    + '<span class="pRole" style="--rc:' + roleTint(p.role) + '">' + esc(roleLabel(p.role)) + '</span>'
-    + '<span class="pMeta">' + base + '</span>'
-    + '<span class="pOwner ' + own.cls + '">' + esc(own.text) + '</span>'
+    + '<div class="pRowTop">'
+    +   '<button class="pStar' + (stars_ ? ' on' : '') + '" type="button" data-name="' + esc(p.name) + '" aria-label="Watchlist ' + esc(p.name) + '" aria-pressed="' + (stars_ ? 'true' : 'false') + '">' + (stars_ ? '★' : '☆') + '</button>'
+    +   '<span class="pName">' + esc(p.name) + '</span>'
+    +   '<span class="pOwner ' + own.cls + '">' + esc(own.text) + '</span>'
+    + '</div>'
+    + '<div class="pMeta"><span class="pRole" style="--rc:' + roleTint(p.role) + '">' + esc(roleLabel(p.role)) + '</span>'
+    +   '<span class="pMetaText">' + esc(price + (p.foreign ? ' · Foreign' : '')) + '</span></div>'
     + '</div>';
 }
 function teamDash(i) {

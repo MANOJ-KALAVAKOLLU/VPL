@@ -17,8 +17,8 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 const CHROME = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => fs.existsSync(p));
 
 const TIMERS = STEP >= 4
-  ? { VPL_NEW_MS: '4200', VPL_BID_MS: '5600', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') }
-  : { VPL_NEW_MS: '1800', VPL_BID_MS: '1200', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') };
+  ? { VPL_NEW_MS: '4200', VPL_BID_MS: '5600', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') }
+  : { VPL_NEW_MS: '1800', VPL_BID_MS: '1200', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') };
 
 const FULL_ROSTER = [
   { name: 'Virat Star', role: 'BAT', base: 1000, foreign: 0, nickname: 'King', experience: '15 years', performance: '700 runs last season', skills: 'Cover drive, chase master' },
@@ -246,7 +246,7 @@ async function startServer() {
       if (STEP >= 4) {
         // ---- Step 4: ring countdown, Going once/twice, heartbeat, hammer + confetti, UNSOLD
         await A.until("$('ringArc') && $('ringArc').tagName.toLowerCase() === 'circle' && $('clock').closest('.ringWrap') !== null", 'SVG ring timer');
-        await A.until("!$('call').hidden && $('call').textContent.includes('Going once') && $('pricePanel').classList.contains('call')", 'Going once', 4500);
+        await A.until("!$('call').hidden && $('call').textContent.includes('Going once') && $('pricePanel').classList.contains('count')", 'Going once', 4500);
         await sleep(280);
         const c1 = await A.evaluate(`(() => {
           const arc = $('ringArc'), cs = getComputedStyle(arc), wr = $('ringWrap').getBoundingClientRect(), ck = $('clock').getBoundingClientRect(), cl = getComputedStyle($('call'));

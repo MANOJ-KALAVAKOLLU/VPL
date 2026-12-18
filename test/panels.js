@@ -1,4 +1,4 @@
-// Panel/layout matrix QA: live + paused x {no panel, Squads, Unsold, Chat} at 320x568, 360x640, 390x844
+// Panel/layout matrix QA: live + paused x {no panel, Squads, Unsold, Chat} at 320x607, 320x568, 360x640, 390x844
 // with 2 captains (one browser, one socket) + 1 spectator. Prints a PASS/FAIL table and every console error.
 // Usage: node test/panels.js [--shot]
 const { spawn } = require('child_process');
@@ -22,7 +22,7 @@ function check(set, name, ok, detail) {
 
 async function startServer() {
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '600000', VPL_BID_MS: '600000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '300000' }, stdio: 'ignore' });
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '600000', VPL_BID_MS: '600000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '300000' }, stdio: 'ignore' });
   for (let i = 0; i < 200; i++) { await sleep(50); try { const r = await fetch(`http://localhost:${PORT}/api/admin/me`); if (r.status === 401) return { srv, stop() { try { srv.kill(); } catch (e) {} } }; } catch (e) {} }
   throw new Error('server did not start');
 }
@@ -67,14 +67,17 @@ const MEASURE = `(() => {
   const pp = $('pricePanel'), sh = $('sheet'), rb = $('reactBar'), fd = $('activityFeed'), dk = $('dock'), tabs = document.querySelector('.tabs');
   const s = sh.getBoundingClientRect(), rbR = rb.getBoundingClientRect(), fR = fd.getBoundingClientRect(), dkR = dk.getBoundingClientRect(), tabsR = tabs.getBoundingClientRect();
   const name0 = $('tName0'), you0 = $('tYou0');
-  const small = []; document.querySelectorAll('.tab, #bidBtn, #reactBar .reactBtn, #installBtn, #pauseBtn, #resumeBtn, #cancelBtn, #pauseConfirm button, #activityFeed, .topbar button').forEach(el => { if (!vis(el) || el.closest('[hidden]')) return; const b = el.getBoundingClientRect(); if (b.width < 47.5 || b.height < 47.5) small.push((el.id || el.className) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height)); });
+  const small = [];
+  const add = (el, min) => { if (!el || !vis(el) || el.closest('[hidden]')) return; const b = el.getBoundingClientRect(); if (b.width < min - 0.5 || b.height < min - 0.5) small.push((el.id || el.className) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height) + ' <' + min); };
+  document.querySelectorAll('#infoBtn, #pauseBtn, .iconBtn').forEach(el => add(el, 44));      // header icons (44 by request)
+  document.querySelectorAll('.tab, #bidBtn, #reactBar .reactBtn, #cancelBtn, #pauseConfirm button, #activityFeed, .hdrBtn').forEach(el => add(el, 48));
   return {
     seat, phase: S.phase, paused: S.paused, pauses0: S.teams[0] && S.teams[0].pauses, pauses1: S.teams[1] && S.teams[1].pauses,
     vw: innerWidth, vh: innerHeight, docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth,
     liveScroll: $('viewLive').scrollHeight, liveClient: $('viewLive').clientHeight,
     bid: { label: $('bidBtn').textContent, disabled: $('bidBtn').disabled, hint: $('bidHint').textContent, rect: R('bidBtn') },
     resume: { hidden: $('resumeBtn') ? $('resumeBtn').hidden : null, label: $('resumeBtn') ? $('resumeBtn').textContent : '', rect: R('resumeBtn') },
-    pause: { hidden: $('pauseBtn').hidden, label: $('pauseBtn').textContent, disabled: $('pauseBtn').disabled, rect: R('pauseBtn'), inHeader: !!$('pauseBtn').closest('.topbar'), inDock: !!$('pauseBtn').closest('.dock') },
+    pause: { hidden: $('pauseBtn').hidden, label: $('pauseBtn').textContent, title: $('pauseBtn').title, aria: $('pauseBtn').getAttribute('aria-label'), disabled: $('pauseBtn').disabled, rect: R('pauseBtn'), inHeader: !!$('pauseBtn').closest('.topbar'), inDock: !!$('pauseBtn').closest('.dock') },
     cancel: { hidden: $('cancelBtn').hidden, label: $('cancelBtn').textContent },
     pricePanel: R('pricePanel'), priceRow: [...pp.children].map(x => ({ id: x.id || x.className, ...R(x) })),
     call: { text: $('call').textContent, hidden: $('call').hidden, rect: R('call'), vis: vis($('call')) },
@@ -112,7 +115,7 @@ const MEASURE = `(() => {
     await V.until("S.phase === 'live'", 'V live');
     await sleep(400);
 
-    const VIEWPORTS = [[320, 568], [360, 640], [390, 844]];
+    const VIEWPORTS = [[320, 607], [320, 568], [360, 640], [390, 844]];
     const PANELS = [['none', null], ['squads', 'squads'], ['unsold', 'unsold'], ['chat', 'chat']];
     const priceHeights = [], sheetGeom = {};
 
@@ -177,8 +180,8 @@ const MEASURE = `(() => {
 
           // --- bug 4: Pause always shown to captains, disabled as "Pause (0)" when used up
           if (m.seat === 0) {
-            check(set, 'captain sees a Pause control', !m.pause.hidden && /Pause/.test(m.pause.label), JSON.stringify(m.pause));
-            if (m.pauses0 === 0) check(set, 'Pause (0) is disabled', m.pause.disabled && /\(0\)/.test(m.pause.label), JSON.stringify(m.pause));
+            check(set, 'captain sees a Pause control', !m.pause.hidden && /⏸|Pause/.test(m.pause.label + m.pause.aria), JSON.stringify(m.pause));
+            if (m.pauses0 === 0) check(set, 'Pause (0) is disabled and marked', m.pause.disabled && (/\(0\)/.test(m.pause.title) || /no pauses/.test(String(m.pause.aria))), JSON.stringify(m.pause));
           } else {
             check(set, 'spectator has no Pause control', m.pause.hidden, JSON.stringify(m.pause));
           }

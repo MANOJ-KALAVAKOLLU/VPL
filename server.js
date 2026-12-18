@@ -52,6 +52,8 @@ const RESUME_MS = +process.env.VPL_RESUME_MS || 120000;
 const ABANDON_MS = +process.env.VPL_ABANDON_MS || 300000;
 // "Next up" preview between players (the app default). Tests set VPL_PREVIEW_MS=0 for fast timers.
 const PREVIEW_MS = process.env.VPL_PREVIEW_MS === undefined ? 3000 : Math.max(0, +process.env.VPL_PREVIEW_MS || 0);
+// Short-squad picking: each turn lasts PICK_MS, then the cheapest eligible player is auto-picked for that captain.
+const PICK_MS = process.env.VPL_PICK_MS === undefined ? 30000 : Math.max(0, +process.env.VPL_PICK_MS || 0);
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const ADMIN_TTL = 8 * 3600e3;
 const ADMIN_SECRET = crypto.randomBytes(32);
@@ -70,8 +72,8 @@ const teamIdentity = (id, i, fallbackName) => {
   return { name: cleanName(x.name, fallbackName), color: COLORS.includes(x.color) ? x.color : COLORS[i % COLORS.length], emoji: EMOJIS.includes(x.emoji) ? x.emoji : EMOJIS[i % 2] };
 };
 const chat = [];
-let A, timer, dropTimer;
-const fresh = () => ({ phase: 'lobby', teams: [], queue: [], unsold: [], round: 1, cur: null, preview: null, price: 0, lead: null, paused: null, pausedFor: null, left: 0, end: 0, pauseEnd: 0, duration: 0, bids: 0, lot: 0, pickTurn: null, soldLog: [] });
+let A, timer, dropTimer, pickTimer;
+const fresh = () => ({ phase: 'lobby', teams: [], queue: [], unsold: [], round: 1, cur: null, preview: null, price: 0, lead: null, paused: null, pausedFor: null, left: 0, end: 0, pauseEnd: 0, duration: 0, bids: 0, lot: 0, pickTurn: null, pickEnd: 0, pickDuration: 0, soldLog: [] });
 A = fresh();
 
 const inc = p => p <= 200 ? 10 : p <= 500 ? 25 : p <= 1000 ? 50 : p <= 2000 ? 100 : p <= 5000 ? 200 : 500;
@@ -101,6 +103,8 @@ function view() {
     pausedFor: A.pausedFor || null,
     canResume: !!(A.paused && !A.teams.some(t => !t.online && Date.now() - (t.since || 0) < RESUME_MS)),
     soldLog: A.soldLog, awards: A.phase === 'done' ? computeAwards() : null, pickTurn: A.phase === 'pick' ? A.pickTurn : null,
+    // Pick-phase clock: the picker has pickDuration ms, then the cheapest eligible player is auto-picked.
+    pickLeft: A.phase === 'pick' && A.pickEnd ? Math.max(0, A.pickEnd - now) : null, pickDuration: A.pickDuration || 0,
     left: A.left, remaining: A.queue.length, unsold: A.unsold.map(pub), endsIn: A.paused ? A.left : Math.max(0, A.end - now),
     pauseLeft: A.paused && A.pauseEnd ? Math.max(0, A.pauseEnd - now) : null,
     duration: A.duration || 0,
@@ -201,10 +205,30 @@ function nextPickTurn(from) {
   for (const i of order) if (canPickTeam(i)) return i;
   return null;
 }
+function armPick(i) {
+  clearTimeout(pickTimer);
+  A.pickTurn = i;
+  A.pickEnd = (PICK_MS > 0 && i != null) ? Date.now() + PICK_MS : 0;
+  A.pickDuration = (PICK_MS > 0 && i != null) ? PICK_MS : 0;
+  if (PICK_MS > 0 && i != null) pickTimer = setTimeout(() => { if (A.phase === 'pick' && A.pickTurn != null) autoPick(A.pickTurn); }, PICK_MS);
+}
+// 30 seconds up (or the picker is gone): take the cheapest eligible player for whoever holds the turn.
+function autoPick(i) {
+  if (A.phase !== 'pick' || A.pickTurn !== i) return false;
+  const t = A.teams[i];
+  if (!canPickTeam(i)) { afterPick(i); return false; }
+  const p = A.unsold.filter(x => fits(t, x, x.base)).slice().sort((a, b) => a.base - b.base || String(a.name).localeCompare(String(b.name)))[0];
+  t.squad.push({ ...p, price: p.base });
+  A.soldLog.push({ name: p.name, team: t.name, teamIndex: i, color: t.color, emoji: t.emoji, price: p.base, base: p.base, bids: 0, role: p.role, foreign: p.foreign, auto: true });
+  A.unsold = A.unsold.filter(x => x !== p);
+  say('VPL', `${t.name} auto-picked ${p.name} (base ₹${p.base})`);
+  afterPick(i);
+  return true;
+}
 function afterPick(by) {
   const nxt = nextPickTurn(by);
   if (nxt === null) { finish(); return; }
-  A.pickTurn = nxt; push();
+  armPick(nxt); push();
 }
 // Short teams pick unsold players at base price; otherwise the auction is over.
 function finish() {
@@ -214,7 +238,7 @@ function finish() {
   if (A.queue.length) { A.unsold.push(...A.queue); A.queue = []; }
   const short = A.teams.some(t => t.squad.length < MIN && A.unsold.some(p => fits(t, p, p.base)));
   A.phase = short ? 'pick' : 'done';
-  A.pickTurn = short ? nextPickTurn(null) : null;
+  if (short) armPick(nextPickTurn(null)); else { clearTimeout(pickTimer); A.pickTurn = null; A.pickEnd = 0; A.pickDuration = 0; }
   push();
   if (!short) recordAuction();
 }
@@ -244,7 +268,7 @@ function resume() {
   }
   clearTimeout(dropTimer); A.paused = null; A.pausedFor = null; A.pauseEnd = 0; arm(A.left, A.duration || A.left); say('VPL', 'Resumed'); push();
 }
-function reset() { clearTimeout(timer); clearTimeout(dropTimer); clearChat(); A = fresh(); resync(); push(); }
+function reset() { clearTimeout(timer); clearTimeout(dropTimer); clearTimeout(pickTimer); clearChat(); A = fresh(); resync(); push(); }
 function resync() {
   io.sockets.sockets.forEach(sock => {
     if (sock.data.token) sock.emit('me', { seat: A.teams.findIndex(t => t.token === sock.data.token) });
@@ -268,8 +292,9 @@ io.on('connection', s => {
       // Rejoining during pick phase keeps the current turn if it is still playable (a rejoin never steals
       // the turn from the other captain); otherwise the turn moves to whoever can pick.
       if (A.phase === 'pick' && !(A.pickTurn != null && A.teams[A.pickTurn] && A.teams[A.pickTurn].online && canPickTeam(A.pickTurn))) {
-        A.pickTurn = nextPickTurn(A.pickTurn);
-        if (A.pickTurn === null) { finish(); s.emit('history', chat); return; }
+        const nxt = nextPickTurn(A.pickTurn);
+        if (nxt === null) { finish(); s.emit('history', chat); return; }
+        armPick(nxt);
       }
     } else s.emit('me', { seat: -1 });
     s.emit('history', chat); s.emit('roster', store.listPublic()); push();
@@ -363,8 +388,9 @@ io.on('connection', s => {
     if (A.phase === 'live' && !A.paused) return pause(A.teams[i].name, false);
     if (A.phase === 'pick') {
       const cur = A.pickTurn;
-      A.pickTurn = nextPickTurn(cur);
-      if (A.pickTurn === null) return finish();
+      const nxt = nextPickTurn(cur);
+      if (nxt === null) return finish();
+      if (nxt !== cur) armPick(nxt);      // the turn moved on: restart the pick clock for the new picker
     }
     push();
   });

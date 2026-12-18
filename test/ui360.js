@@ -91,7 +91,7 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
   assert(CHROME, 'Chrome/Edge not found');
   let srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '12000', VPL_BID_MS: '10000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '700' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '12000', VPL_BID_MS: '10000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '700' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));
@@ -191,7 +191,7 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     assert(layout.liveScrollH <= layout.liveClientH + 1, 'live board must fit without scroll: ' + layout.liveScrollH + ' > ' + layout.liveClientH);
     assert(layout.rects.bidBtn.h >= 48 && layout.rects.bidBtn.bottom > 560, 'bid button in thumb zone, large');
     assert(layout.rects.pauseBtn.bottom < layout.rects.bidBtn.top, 'pause is away from bid');
-    assert(layout.rects.pauseBtn.w <= 130 && layout.rects.pauseBtn.h >= 48, 'pause is a small tap-sized control, got ' + layout.rects.pauseBtn.w + 'x' + layout.rects.pauseBtn.h);
+    assert(layout.rects.pauseBtn.w <= 60 && layout.rects.pauseBtn.h >= 44, 'pause is a small 44px icon control, got ' + layout.rects.pauseBtn.w + 'x' + layout.rects.pauseBtn.h);
     for (const i of [0, 1]) {
       assert(/^₹[\d,]+$/.test(layout.rects['tPurse' + i].text), 'purse shown for team ' + i + ': ' + layout.rects['tPurse' + i].text);
       assert(/^Max ₹[\d,]+$/.test(layout.rects['tMax' + i].text), 'max bid shown for team ' + i + ': ' + layout.rects['tMax' + i].text);
@@ -204,9 +204,9 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     console.log('ok: player, price, leader, timer, both team purses/max/squad/need and bid button fit one 360x640 screen without scroll');
 
     // install is a small header icon
-    const install = await A.evaluate("(() => { const el = $('installBtn'), b = el.getBoundingClientRect(); return { inHeader: !!el.closest('.topbar'), hidden: el.hidden, w: b.width, h: b.height, label: el.getAttribute('aria-label'), textBtns: [...document.querySelectorAll('button')].filter(x => /install/i.test(x.textContent)).length }; })()");
-    assert(install.inHeader && !install.hidden && install.w >= 44 && install.h >= 44 && install.label === 'Install app' && install.textBtns === 0, 'install is a small header icon only: ' + JSON.stringify(install));
-    console.log('ok: Install app is a small header icon');
+    const install = await A.evaluate("(() => { const el = $('installBtn'), cs = getComputedStyle(el); return { inHeader: !!el.closest('.topbar'), inLobby: !!el.closest('#viewLobby'), minH: cs.minHeight, label: el.getAttribute('aria-label'), textBtns: [...document.querySelectorAll('button')].filter(x => /install/i.test(x.textContent)).length }; })()");
+    assert(!install.inHeader && install.inLobby && parseFloat(install.minH) >= 44 && install.label === 'Install app' && install.textBtns === 1, 'install lives in the lobby only (not the header): ' + JSON.stringify(install));
+    console.log('ok: Install app lives in the lobby (not the header) and keeps a 44px+ target');
 
     // screenshots: live captain + spectator
     await A.shot('360-live-captain.png');

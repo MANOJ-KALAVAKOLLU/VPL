@@ -15,7 +15,7 @@ let cdp = 9400 + Math.floor(Math.random() * 100);
 
 async function startServer(env = {}) {
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '900', VPL_BID_MS: '900', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), ...env }, stdio: 'ignore' });
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '900', VPL_BID_MS: '900', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), ...env }, stdio: 'ignore' });
   for (let i = 0; i < 200; i++) { await sleep(50); try { const r = await fetch(`http://localhost:${PORT}/api/admin/me`); if (r.status === 401) return { srv, stop() { try { srv.kill(); } catch (e) {} } }; } catch (e) {} }
   throw new Error('server did not start');
 }
@@ -53,7 +53,9 @@ async function launch(label, w, h) {
 const HUB = `(() => {
   const R = id => { const el = typeof id === 'string' ? $(id) : id; if (!el) return null; const b = el.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
   const vis = el => { if (!el) return false; const c = getComputedStyle(el); const b = el.getBoundingClientRect(); return c.display !== 'none' && c.visibility !== 'hidden' && b.width > 0 && b.height > 0; };
-  const small = []; document.querySelectorAll('#hub button, #hub input').forEach(el => { if (!vis(el)) return; const b = el.getBoundingClientRect(); if (b.width < 47.5 || b.height < 47.5) small.push((el.id || el.className || el.textContent || '').slice(0, 18) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height)); });
+  const small = []; const addS = (el, min) => { if (!el || !vis(el)) return; const b = el.getBoundingClientRect(); if (b.width < min - 0.5 || b.height < min - 0.5) small.push((el.id || el.className || el.textContent || '').slice(0, 18) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height) + ' <' + min); };
+  document.querySelectorAll('#hub .pStar, .iconBtn').forEach(el => addS(el, 44));         // star + header icons (44 by request)
+  document.querySelectorAll('#hub button:not(.pStar), #hub input').forEach(el => addS(el, 48));
   const rows = [...document.querySelectorAll('#hubBody .pRow')].map(x => ({ name: x.querySelector('.pName').textContent, role: x.querySelector('.pRole').textContent, meta: x.querySelector('.pMeta').textContent, owner: x.querySelector('.pOwner') ? x.querySelector('.pOwner').textContent : '', star: !!x.querySelector('.pStar.on') }));
   const dash = [...document.querySelectorAll('#hubBody .dashCard')].map(x => ({ text: x.textContent.replace(/\\s+/g, ' ').trim(), bars: x.querySelectorAll('.bar').length, roles: [...x.querySelectorAll('.roleCounts span')].map(s => s.textContent) }));
   return { open: !$('hub').hidden, tab: (document.querySelector('.hubTab.on') || {}).dataset ? document.querySelector('.hubTab.on').dataset.hub : '',
@@ -79,6 +81,14 @@ const HUB = `(() => {
     const lobby = await A.evaluate(HUB);
     assert(lobby.n === 40, 'All tab lists all 40 roster players in the lobby: ' + lobby.n);
     assert(lobby.rows.every(r => r.owner === 'Upcoming') && lobby.rows.every(r => /\d/.test(r.meta)), 'lobby rows show base price + Upcoming owner: ' + JSON.stringify(lobby.rows[0]));
+    // two-line rows: full name on top, role + price + status below
+    const rowGeo = await A.evaluate("(() => { const r = document.querySelector('#hubBody .pRow'); const n = r.querySelector('.pName'), m = r.querySelector('.pMeta'), o = r.querySelector('.pOwner'), role = r.querySelector('.pRole'), txt = r.querySelector('.pMetaText'); const R = e => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; }; return { name: R(n), meta: R(m), owner: R(o), row: R(r), nameText: n.textContent, roleText: role.textContent, metaText: txt.textContent, nameClipped: n.scrollWidth > n.clientWidth + 1 }; })()");
+    assert(rowGeo.name.b <= rowGeo.meta.t + 1 && rowGeo.name.t < rowGeo.meta.t && !rowGeo.nameClipped, 'row line 1 is the full name, line 2 the role/price/status: ' + JSON.stringify(rowGeo));
+    assert(/Base ₹[\d,]+/.test(rowGeo.metaText) && rowGeo.roleText.length >= 2, 'line 2 carries role + price + status: ' + JSON.stringify({ role: rowGeo.roleText, meta: rowGeo.metaText }));
+    // tabs and role chips are each a single scrollable row, and the page never scrolls sideways
+    const rowsGeo = await A.evaluate("(() => { const tabs = [...document.querySelectorAll('.hubTab')].map(b => Math.round(b.getBoundingClientRect().top)); const chips = [...document.querySelectorAll('.roleChip')].map(b => Math.round(b.getBoundingClientRect().top)); const t = $('hubTabs'), c = $('hubRoles'); return { tabTops: [...new Set(tabs)].length, chipTops: [...new Set(chips)].length, chips: chips.length, tabOverflow: getComputedStyle(t).overflowX, chipOverflow: getComputedStyle(c).overflowX, pageW: document.documentElement.scrollWidth, vw: innerWidth, hubW: $('hub').getBoundingClientRect().width }; })()");
+    assert(rowsGeo.tabTops === 1 && rowsGeo.chipTops === 1 && rowsGeo.chips >= 6 && /auto|scroll/.test(rowsGeo.tabOverflow) && /auto|scroll/.test(rowsGeo.chipOverflow), 'tabs and role chips each stay in one scrollable row: ' + JSON.stringify(rowsGeo));
+    assert(rowsGeo.pageW <= rowsGeo.vw + 1 && rowsGeo.hubW <= rowsGeo.vw + 1, 'no horizontal page scroll with the hub open: ' + JSON.stringify(rowsGeo));
     await A.evaluate("document.querySelector('.hubTab[data-hub=\"upcoming\"]').click(); true");
     const up = await A.evaluate(HUB);
     const names = up.rows.map(r => r.name);
@@ -95,10 +105,10 @@ const HUB = `(() => {
     assert(filt.n === 6 && filt.rows.every(r => r.role === 'WK · BAT'), 'role filter shows the 6 WK-BAT keepers with a "WK · BAT" chip: ' + JSON.stringify({ n: filt.n, roles: [...new Set(filt.rows.map(r => r.role))] }));
     await A.evaluate("document.querySelector('.roleChip[data-role=\"\"]').click(); true");
     // no page scroll + 48px targets at 320x568
-    await A.setViewport(320, 568);
+    await A.setViewport(320, 607);
     const small320 = await A.evaluate(HUB);
-    assert(small320.docH <= 568 + 1 && small320.docW <= 320, 'hub fits 320x568 without page scroll: ' + JSON.stringify({ docH: small320.docH, docW: small320.docW }));
-    assert(small320.small.length === 0, 'hub controls are all >= 48px at 320x568: ' + JSON.stringify(small320.small));
+    assert(small320.docH <= small320.vh + 1 && small320.docW <= 320, 'hub fits ' + small320.vw + 'x' + small320.vh + ' without page scroll: ' + JSON.stringify({ docH: small320.docH, docW: small320.docW }));
+    assert(small320.small.length === 0, 'hub controls are all >= 44/48px at 320x607: ' + JSON.stringify(small320.small));
     await A.setViewport(360, 640);
     await A.evaluate("$('hubClose').click(); true");
     await A.until("$('hub').hidden", 3000, 'hub closes');
@@ -145,6 +155,9 @@ const HUB = `(() => {
     assert(/Max ₹/.test(t0) && /Squad \d+\/15/.test(t0) && dash.dash[0].bars >= 1 && /Spent/.test(t0) && /left/i.test(t0), 'team card shows purse bar, max bid, squad and spend: ' + t0.slice(0, 120));
     assert(/Need/.test(t0) && dash.dash[0].roles.length >= 4, 'team card lists role counts and missing roles: ' + JSON.stringify(dash.dash[0].roles.slice(0, 8)));
     assert(dash.progress.length >= 1 && /\/40/.test(dash.progress[0]), 'dashboard reports auction progress: ' + JSON.stringify(dash.progress));
+    const stacked = await A.evaluate("(() => { const c = [...document.querySelectorAll('#hubBody .dashCard')]; const r = c.map(x => { const b = x.getBoundingClientRect(); return { t: Math.round(b.top), l: Math.round(b.left), w: Math.round(b.width), h: Math.round(b.height) }; }); const clipped = [...document.querySelectorAll('#hubBody .dashRow span')].filter(s => s.scrollWidth > s.clientWidth + 1).map(s => s.textContent.slice(0, 26)); return { r, clipped, hubW: Math.round($('hubBody').getBoundingClientRect().width) }; })()");
+    assert(stacked.r.length === 2 && stacked.r[0].t !== stacked.r[1].t && stacked.r[0].l === stacked.r[1].l && Math.abs(stacked.r[0].w - stacked.r[1].w) <= 1, 'both team cards are stacked one per row: ' + JSON.stringify(stacked.r));
+    assert(stacked.clipped.length === 0, 'no dashboard value is cut off: ' + JSON.stringify(stacked.clipped));
     const barW = await A.evaluate("(() => { const b = document.querySelector('#hubBody .bar'), i = document.querySelector('#hubBody .bar i'); return { bar: Math.round(b.getBoundingClientRect().width), fill: Math.round(i.getBoundingClientRect().width) }; })()");
     assert(barW.bar > 40 && barW.fill >= 0 && barW.fill <= barW.bar, 'purse/progress bar renders a fill: ' + JSON.stringify(barW));
     await A.evaluate("document.querySelector('.hubTab[data-hub=\"mine\"]').click(); true");

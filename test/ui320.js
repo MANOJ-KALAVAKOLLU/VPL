@@ -119,7 +119,7 @@ async function geometry(page) {
   assert(CHROME, 'Chrome/Edge not found');
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '700', VPL_BID_MS: '650', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '600' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '700', VPL_BID_MS: '650', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '60000', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '600' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));
@@ -502,7 +502,7 @@ async function geometry(page) {
       const r = el => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: b.width, h: b.height }; };
       return { phase: S.phase, viewPickHidden: $('viewPick').hidden, viewLiveHidden: $('viewLive').hidden, viewDoneHidden: $('viewDone').hidden,
         info: $('pickInfo').textContent, pickBtns: [...document.querySelectorAll('.pickBtn')].map(b => ({ text: b.textContent, disabled: b.disabled, ...r(b) })),
-        hint: $('bidHint').textContent, bidDisabled: $('bidBtn').disabled, bidAreaHidden: $('bidArea').hidden, hintR: r($('bidHint')), bidR: r($('bidBtn')),
+        hint: $('bidHint').textContent, bidDisabled: $('bidBtn').disabled, bidHidden: $('bidBtn').hidden, bidAreaHidden: $('bidArea').hidden, hintR: r($('bidHint')), bidR: r($('bidBtn')),
         pickListR: r($('pickList')), pickCancelHidden: $('pickCancel').hidden,
         statusIds: [...document.querySelectorAll('#app [id]')].filter(el => /status/i.test(el.id) && el.offsetParent !== null).map(el => el.id),
         docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth, vw: innerWidth, vh: innerHeight, unsold: S.unsold.length, meSquad: S.teams[0].squad.length };
@@ -510,10 +510,10 @@ async function geometry(page) {
     assert(pickA.phase === 'pick' && pickA.viewPickHidden === false && pickA.viewLiveHidden === true && pickA.viewDoneHidden === true && pickA.unsold === 2 && pickA.meSquad === 0, 'pick view visible: ' + JSON.stringify(pickA));
     assert(pickA.pickBtns.length === 2 && pickA.pickBtns.every(b => !b.disabled && b.h >= 48 && b.left >= -0.5 && b.right <= 320.5 && b.top >= pickA.pickListR.top - 0.5 && b.bottom <= pickA.pickListR.bottom + 0.5), 'two tappable unsold pick buttons: ' + JSON.stringify(pickA.pickBtns));
     assert(pickA.info === 'You need 12 more players — tap one at base price.' && pickA.pickCancelHidden === true && pickA.statusIds.length === 0, 'pick info + no extra status: ' + JSON.stringify({ info: pickA.info, statusIds: pickA.statusIds }));
-    assert(pickA.hint === 'Pick phase — choose an unsold player' && pickA.bidDisabled === true && pickA.bidAreaHidden === false && pickA.hintR.bottom <= pickA.bidR.top + 0.5, 'pick dock hint above disabled BID: ' + JSON.stringify({ hint: pickA.hint, hintR: pickA.hintR, bidR: pickA.bidR }));
+    assert(/Tap a player|auto-pick in \d+s/.test(pickA.hint) && pickA.bidHidden === true && pickA.bidAreaHidden === false && pickA.hintR.top >= pickA.pickListR.bottom - 1 && pickA.hintR.bottom <= 610, 'pick dock shows the pick hint below the list with BID hidden: ' + JSON.stringify({ hint: pickA.hint, bidHidden: pickA.bidHidden, hintR: pickA.hintR, listR: pickA.pickListR }));
     assert(pickA.docH <= 610 && pickA.docW <= 320 && pickA.docH === pickA.vh, 'pick view fits one 320x610 screen without scroll: ' + JSON.stringify({ docH: pickA.docH, docW: pickA.docW }));
     const pickV = await V.evaluate("({phase:S.phase, viewPickHidden:$('viewPick').hidden, info:$('pickInfo').textContent, btns:document.querySelectorAll('.pickBtn').length, hint:$('bidHint').textContent, bidDisabled:$('bidBtn').disabled, bidAreaHidden:$('bidArea').hidden, viewDoneHidden:$('viewDone').hidden})");
-    assert(pickV.phase === 'pick' && !pickV.viewPickHidden && pickV.btns === 0 && pickV.info === 'Captains are filling their squads.' && pickV.hint === 'Pick phase — choose an unsold player' && pickV.bidDisabled === true && pickV.bidAreaHidden === false && pickV.viewDoneHidden === true, 'spectator pick view: ' + JSON.stringify(pickV));
+    assert(pickV.phase === 'pick' && !pickV.viewPickHidden && pickV.btns === 0 && pickV.info === 'Captains are filling their squads.' && /Pick|Waiting|auto-pick/.test(pickV.hint) && pickV.bidDisabled === true && pickV.bidAreaHidden === false && pickV.viewDoneHidden === true, 'spectator pick view: ' + JSON.stringify(pickV));
     await A.shot('320-pick.png');
     // tabs/sheets during pick still stay above the dock and never cover Bid
     await A.evaluate("document.querySelector('.tab[data-pane=\"squads\"]').click(); true");
@@ -526,7 +526,7 @@ async function geometry(page) {
     await A.evaluate("document.querySelector('.pickBtn:not(:disabled)').click(); true");
     await A.until("S.phase === 'pick' && S.teams[0].squad.length === 1 && S.unsold.length === 1 && document.querySelectorAll('.pickBtn:not(:disabled)').length === 1", 'first pick via UI');
     const afterPick1 = await A.evaluate("({info:$('pickInfo').textContent, btns:[...document.querySelectorAll('.pickBtn')].map(b=>({text:b.textContent,disabled:b.disabled})), viewDoneHidden:$('viewDone').hidden, hint:$('bidHint').textContent})");
-    assert(afterPick1.viewDoneHidden === true && afterPick1.btns.length === 1 && afterPick1.btns[0].disabled === false && afterPick1.hint === 'Pick phase — choose an unsold player' && afterPick1.info.includes('11 more players'), 'pick stays open until minimum reached or unsold empty: ' + JSON.stringify(afterPick1));
+    assert(afterPick1.viewDoneHidden === true && afterPick1.btns.length === 1 && afterPick1.btns[0].disabled === false && /Tap a player|Waiting for|auto-pick/.test(afterPick1.hint) && afterPick1.info.includes('11 more players'), 'pick stays open until minimum reached or unsold empty: ' + JSON.stringify(afterPick1));
     await A.evaluate("document.querySelector('.pickBtn:not(:disabled)').click(); true");
     await A.until("typeof S !== 'undefined' && S.phase === 'done' && $('viewDone').hidden === false", 'done after picks', 5000);
     await V.until("typeof S !== 'undefined' && S.phase === 'done' && $('viewDone').hidden === false", 'spectator done after picks', 5000);

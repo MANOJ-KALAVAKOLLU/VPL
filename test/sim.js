@@ -33,7 +33,7 @@ class Client {
 function startServer(env = {}) {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '', VPL_NEW_MS: '400', VPL_BID_MS: '300', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '600', VPL_CANCEL_MS: '800', ...env },
+    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '', VPL_NEW_MS: '400', VPL_BID_MS: '300', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '600', VPL_CANCEL_MS: '800', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   p.stdout.on('data', d => process.stdout.write('[srv] ' + d));

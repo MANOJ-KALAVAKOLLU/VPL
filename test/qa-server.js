@@ -17,7 +17,7 @@ async function startServer(env = {}, noRoster = false) {
   const port = 4500 + Math.floor(Math.random() * 400);
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(port), ADMIN_PASSWORD: 'qa-secret', DATABASE_URL: '', VPL_NEW_MS: '60000', VPL_BID_MS: '60000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), ...env },
+    env: { ...process.env, PORT: String(port), ADMIN_PASSWORD: 'qa-secret', DATABASE_URL: '', VPL_NEW_MS: '60000', VPL_BID_MS: '60000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), ...env },
     stdio: 'ignore',
   });
   for (let i = 0; i < 120; i++) {
@@ -100,7 +100,7 @@ async function pair(port, aName = 'Cap A', bName = 'Cap B', aTok = 'tok-a', bTok
 
 // ---------------- A: concurrency + stale lot / price guards ----------------
 async function sectionRaces() {
-  const S = await startServer({ VPL_NEW_MS: '1800', VPL_BID_MS: '1000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '1800', VPL_BID_MS: '1000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
     await setRoster(S.port, [P('Race One', 'BAT', 200), P('Race Two', 'WK', 200), P('Race Three', 'AR', 200)]);
     const { A, B } = await pair(S.port);
@@ -155,7 +155,7 @@ async function sectionRaces() {
 
 // ---------------- A2: bid arriving after the ring hit 0 ----------------
 async function sectionBidAtZero() {
-  const S = await startServer({ VPL_NEW_MS: '700', VPL_BID_MS: '400', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '700', VPL_BID_MS: '400', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
     await setRoster(S.port, [P('Zero One', 'BAT', 200), P('Zero Two', 'WK', 300), P('Zero Three', 'AR', 400)]);
     const { A, B } = await pair(S.port);
@@ -178,7 +178,7 @@ async function sectionBidAtZero() {
 
 // ---------------- B1: foreign limit (8) ----------------
 async function sectionForeign() {
-  const S = await startServer({ VPL_NEW_MS: '220', VPL_BID_MS: '220', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '220', VPL_BID_MS: '220', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
     const roster = [];
     for (let i = 1; i <= 9; i++) roster.push(P('Overseas ' + i, 'BAT', 100, 1));
@@ -220,7 +220,7 @@ async function sectionForeign() {
 
 // ---------------- B2: money rules, reserve, nobody can bid, round 2, done ----------------
 async function sectionMoneyAndRound2() {
-  const S = await startServer({ VPL_NEW_MS: '200', VPL_BID_MS: '200', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '200', VPL_BID_MS: '200', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
     await setRoster(S.port, [P('Money One', 'BAT', 5000), P('Money Two', 'BAT', 5000), P('Money Three', 'BAT', 5000), P('Money Four', 'BAT', 5000)]);
     const { A, B } = await pair(S.port);
@@ -274,7 +274,7 @@ async function sectionMoneyAndRound2() {
 
 // ---------------- B3: squad full (15) + short-squad picking alternation / offline / rejoin ----------------
 async function sectionSquadFull() {
-  const S = await startServer({ VPL_NEW_MS: '130', VPL_BID_MS: '130', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '130', VPL_BID_MS: '130', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
     const roster = []; for (let i = 1; i <= 16; i++) roster.push(P('Filler ' + i, 'BAT', 100));
     await setRoster(S.port, roster);
@@ -318,7 +318,7 @@ async function sectionSquadFull() {
 }
 
 async function sectionPicking() {
-  const S = await startServer({ VPL_NEW_MS: '160', VPL_BID_MS: '160', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '160', VPL_BID_MS: '160', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
     await setRoster(S.port, [P('Pick One', 'BAT', 100), P('Pick Two', 'WK', 100), P('Pick Three', 'AR', 100), P('Pick Four', 'FAST', 100), P('Pick Five', 'SPIN', 100), P('Pick Six', 'BAT', 100)]);
     const { A, B } = await pair(S.port);
@@ -386,7 +386,7 @@ async function sectionPicking() {
 
 // ---------------- B4: pause limits (2 each), auto-resume, offline holds pause, cancel ----------------
 async function sectionPause() {
-  const S = await startServer({ VPL_NEW_MS: '5000', VPL_BID_MS: '3000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '380', VPL_CANCEL_MS: '700' });
+  const S = await startServer({ VPL_NEW_MS: '5000', VPL_BID_MS: '3000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '380', VPL_CANCEL_MS: '700' });
   try {
     await setRoster(S.port, [P('Pause One', 'BAT', 200), P('Pause Two', 'WK', 200)]);
     const { A, B } = await pair(S.port);
@@ -428,7 +428,7 @@ async function sectionPause() {
 
 // ---------------- D: people & network edge cases ----------------
 async function sectionPeople() {
-  const S = await startServer({ VPL_NEW_MS: '8000', VPL_BID_MS: '8000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '8000', VPL_BID_MS: '8000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
     await setRoster(S.port, [P('People One', 'WK-BAT', 200), P('People Two', 'BAT', 200)]);
     // A joins with a long emoji name (20 code points clip) containing HTML
@@ -519,7 +519,7 @@ async function sectionRoster() {
   assert(REAL_ROSTER.length === 40, 'players.js has 40 players: ' + REAL_ROSTER.length);
   const wkbat = REAL_ROSTER.filter(p => p.role === 'WK-BAT');
   assert(wkbat.length === 6, '6 WK-BAT players in the roster: ' + wkbat.length);
-  const S = await startServer({ VPL_NEW_MS: '120', VPL_BID_MS: '120', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
+  const S = await startServer({ VPL_NEW_MS: '120', VPL_BID_MS: '120', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
     await setRoster(S.port, REAL_ROSTER.map(({ id, ord, ...p }) => p));   // this section wants the real 40, not a leftover file
     const { A, B } = await pair(S.port);
@@ -658,6 +658,48 @@ async function sectionNeverStuck() {
   } finally { S.stop(); }
 }
 
+// ---------------- E3: pick clock — 30s per pick, then the cheapest eligible player is auto-picked ----------------
+
+async function sectionPickClock() {
+  const S = await startServer({ VPL_NEW_MS: '160', VPL_BID_MS: '160', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '600' });
+  try {
+    // A spends ₹8,900 of its ₹10,000 on one star: its reserve for the last 10 slots (₹1,000) then leaves a
+    // maximum pick bid of ₹100, so the ₹200 leftovers can only be picked by B — which makes the offline
+    // auto-pick path deterministic.
+    await setRoster(S.port, [P('Costly Star', 'BAT', 8900), P('Mid Two', 'SPIN', 200), P('Mid Three', 'AR', 200)]);
+    const { A, B } = await pair(S.port);
+    const tried = new Set();
+    const tEnd = Date.now() + 15000;
+    while (Date.now() < tEnd) {
+      const st = A.state;
+      if (st && st.phase === 'pick') break;
+      // buy only the costly star: that leaves A with ₹0 max bid, so A can never pick and the turn is B's
+      if (st && st.phase === 'live' && st.cur && st.cur.name === 'Costly Star' && st.lead === null && st.bids === 0 && !tried.has(st.lot)) {
+        tried.add(st.lot);
+        await bid(A, st.cur.base, st.lot);
+      }
+      await sleep(6);
+    }
+    let st = await A.waitState(s => s.phase === 'pick', 8000, 'pick phase');
+    assert(st.teams[0].squadCount === 1 && st.unsold.length === 2, 'short squads after round 2: ' + JSON.stringify({ a: st.teams[0].squadCount, unsold: st.unsold.length }));
+    assert(st.pickTurn === 1 && st.pickLeft > 0 && st.pickDuration === 600, 'the turn goes to the captain who can still pick and the pick clock is exposed: ' + JSON.stringify({ turn: st.pickTurn, left: st.pickLeft, dur: st.pickDuration, teams: st.teams.map(t => ({ n: t.name, sq: t.squadCount, max: t.max, can: t.can, spent: 10000 - t.budget })), unsold: st.unsold.map(p => [p.name, p.base]) }));
+    const cheapest = st.unsold.slice().sort((a, b) => a.base - b.base)[0];
+    // B leaves before its clock runs out: the cheapest eligible player is still auto-picked for B
+    B.close();
+    st = await A.waitState(s => s.teams[1].online === false, 3000, 'B offline on its turn');
+    st = await A.waitState(s => s.teams[1].squadCount >= 1, 4000, 'auto-pick for the offline captain');
+    const auto = st.soldLog.filter(x => x.auto && x.team === 'Beta').pop();
+    assert(auto && auto.name === cheapest.name && auto.price === auto.base && auto.bids === 0, 'the cheapest eligible player is auto-picked at base for the offline captain: ' + JSON.stringify(auto || st.soldLog.map(x => [x.name, x.team, !!x.auto])));
+    assert(st.teams[1].online === false && st.teams[0].squadCount === 1, 'the offline captain was picked for without ever coming back: ' + JSON.stringify({ online: st.teams[1].online, a: st.teams[0].squadCount }));
+    assert(st.pickTurn === 1, 'the turn stays with the only picker: ' + st.pickTurn);
+    st = await A.waitState(s => s.phase === 'done', 4000, 'the auction finishes once the unsold list is empty');
+    assert(st.unsold.length === 0 && st.soldLog.filter(x => x.auto).length >= 2, 'every auto-pick is logged and the unsold list is drained: ' + JSON.stringify({ unsold: st.unsold.length, autos: st.soldLog.filter(x => x.auto).length }));
+    noId(st, 'pick-clock state');
+    console.log('ok: pick clock — a 30s timer per pick (600ms here) auto-picks the cheapest eligible player at base for whoever holds the turn, including a captain who is offline');
+    A.close();
+  } finally { S.stop(); }
+}
+
 // ---------------- B10: the shipped roster (players.js) is valid and complete ----------------
 
 async function sectionSeed() {
@@ -726,7 +768,7 @@ async function sectionStatic() {
 
 (async () => {
   const only = process.argv[2];
-  const sections = [['races', sectionRaces], ['zero', sectionBidAtZero], ['foreign', sectionForeign], ['money', sectionMoneyAndRound2], ['full', sectionSquadFull], ['pick', sectionPicking], ['pause', sectionPause], ['preview', sectionPreview], ['stuck', sectionNeverStuck], ['people', sectionPeople], ['roster', sectionRoster], ['seed', sectionSeed], ['static', sectionStatic]];
+  const sections = [['races', sectionRaces], ['zero', sectionBidAtZero], ['foreign', sectionForeign], ['money', sectionMoneyAndRound2], ['full', sectionSquadFull], ['pick', sectionPicking], ['pickclock', sectionPickClock], ['pause', sectionPause], ['preview', sectionPreview], ['stuck', sectionNeverStuck], ['people', sectionPeople], ['roster', sectionRoster], ['seed', sectionSeed], ['static', sectionStatic]];
   for (const [name, fn] of sections) {
     if (only && only !== name) continue;
     if (!only) console.log('--- ' + name);
