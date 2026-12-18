@@ -1,11 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VPL Admin</title>
+<meta name="theme-color" content="#1F5F3A">
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:620px;padding:14px;font:16px system-ui,sans-serif;background:#0f3d2e;color:#fff}
-h1{font-size:22px;margin:6px 0 12px}.box{background:#fff;color:#10241c;border-radius:12px;padding:14px;margin:10px 0}
-label{display:block;font-size:13px;font-weight:600;margin:8px 0 2px}input[type=text],input[type=password],input[type=number],select,textarea{font:16px system-ui;padding:10px;width:100%;border-radius:8px;border:1px solid #bbb;background:#fff;color:#10241c}
+*{box-sizing:border-box}body{margin:0 auto;max-width:620px;padding:14px;font:16px system-ui,sans-serif;background:#1F5F3A;color:#FFF8E7}
+h1{font-size:22px;margin:6px 0 12px;color:#FFF8E7}.box{background:#FFF8E7;color:#143824;border-radius:12px;padding:14px;margin:10px 0}
+label{display:block;font-size:13px;font-weight:600;margin:8px 0 2px}input[type=text],input[type=password],input[type=number],select,textarea{font:16px system-ui;padding:10px;width:100%;border-radius:8px;border:1px solid #bbb;background:#fff;color:#143824}
 textarea{min-height:64px;resize:vertical}.check{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;margin-top:12px}.check input{width:20px;height:20px}
-button{font:600 16px system-ui;min-height:48px;padding:11px 14px;border:0;border-radius:8px;background:#f5b700;color:#10241c;cursor:pointer}
-button.small{min-height:48px;padding:0 12px;font-size:14px}button.danger{background:#d9534f;color:#fff}button.ghost{background:#e8e8e8}
+button{font:600 16px system-ui;min-height:48px;padding:11px 14px;border:0;border-radius:8px;background:#F2B705;color:#143824;font-weight:800;cursor:pointer}
+button.small{min-height:48px;padding:0 12px;font-size:14px}button.danger{background:#B3261E;color:#FFF8E7}button.ghost{background:#e8e8e8;color:#143824}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap}.btnrow button{flex:1}.full{width:100%;margin-top:10px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e6e6e6}.row:last-child{border-bottom:0}
 .meta{font-size:13px;color:#555;margin-top:2px}.acts{display:flex;gap:6px;flex-shrink:0}
@@ -33,7 +34,7 @@ input[type=text],input[type=password],input[type=number],select{min-height:48px}
       <label for="name">Name</label>
       <input id="name" type="text" maxlength="40" required>
       <label for="role">Role</label>
-      <select id="role"><option>BAT</option><option>WK</option><option>WK-BAT</option><option>FAST</option><option>SPIN</option><option>AR</option></select>
+      <select id="role"><option>BAT</option><option>WK-BAT</option><option>FAST</option><option>SPIN</option><option>AR</option></select>
       <label for="base">Base price (₹)</label>
       <input id="base" type="number" min="100" max="100000" step="1" required>
       <label class="check"><input id="foreign" type="checkbox"> Foreign player</label>

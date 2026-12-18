@@ -10,7 +10,13 @@ const { io } = require('socket.io-client');
 const ROOT = path.join(__dirname, '..');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
-const noId = (x, label) => assert(!JSON.stringify(x).includes('"id"'), (label || 'payload') + ' must not contain internal "id": ' + JSON.stringify(x).slice(0, 200));
+// Internal player ids must never leak; the frozen result snapshot's own public id (result.id) is allowed.
+const noId = (x, label) => {
+  let copy;
+  try { copy = JSON.parse(JSON.stringify(x)); } catch (e) { copy = x; }
+  if (copy && copy.result && typeof copy.result === 'object') delete copy.result.id;
+  assert(!JSON.stringify(copy).includes('"id"'), (label || 'payload') + ' must not contain internal "id": ' + JSON.stringify(copy).slice(0, 200));
+};
 const P = (name, role = 'BAT', base = 100, foreign = 0) => ({ name, role, base, foreign });
 
 async function startServer(env = {}, noRoster = false) {
@@ -102,13 +108,14 @@ async function pair(port, aName = 'Cap A', bName = 'Cap B', aTok = 'tok-a', bTok
 async function sectionRaces() {
   const S = await startServer({ VPL_NEW_MS: '1800', VPL_BID_MS: '1000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
-    await setRoster(S.port, [P('Race One', 'BAT', 200), P('Race Two', 'WK', 200), P('Race Three', 'AR', 200)]);
+    await setRoster(S.port, [P('Race One', 'BAT', 200), P('Race Two', 'WK-BAT', 200), P('Race Three', 'AR', 200)]);
     const { A, B } = await pair(S.port);
     const V = new Client(S.port, 'Watcher', 'tok-v'); await V.connect(); V.join();
     await V.waitState(s => s.phase === 'live' && s.cur, 3000, 'V live');
     assert(V.seat === -1, 'spectator has no seat');
     const s0 = await A.waitState(s => s.phase === 'live' && s.cur && s.lot === 1, 3000, 'lot 1');
-    assert(s0.teams[0].max === 8900 && s0.teams[1].max === 8900, 'start max bid 8900: ' + s0.teams[0].max);
+    const startMax = 10000 - Math.max(0, s0.minSquad - 1) * 100;   // ₹100 kept for every needed slot after this one
+    assert(s0.teams[0].max === startMax && s0.teams[1].max === startMax, 'start max bid keeps ₹100 per needed slot (' + startMax + '): ' + s0.teams[0].max);
     assert(s0.teams[0].can === true && s0.teams[1].can === true && s0.next === 200 && s0.price === 200 && s0.lead === null, 'fresh lot state');
     assert(s0.soldLog.length === 0 && s0.awards === null, 'no soldLog/awards until done');
     // spectator cannot bid
@@ -157,7 +164,7 @@ async function sectionRaces() {
 async function sectionBidAtZero() {
   const S = await startServer({ VPL_NEW_MS: '700', VPL_BID_MS: '400', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
-    await setRoster(S.port, [P('Zero One', 'BAT', 200), P('Zero Two', 'WK', 300), P('Zero Three', 'AR', 400)]);
+    await setRoster(S.port, [P('Zero One', 'BAT', 200), P('Zero Two', 'WK-BAT', 300), P('Zero Three', 'AR', 400)]);
     const { A, B } = await pair(S.port);
     for (let n = 0; n < 2; n++) {
       const st = await A.waitState(s => s.phase === 'live' && s.cur && s.cur.name.startsWith('Zero') && s.bids === 0, 3000, 'fresh lot ' + n);
@@ -176,44 +183,39 @@ async function sectionBidAtZero() {
   } finally { S.stop(); }
 }
 
-// ---------------- B1: foreign limit (8) ----------------
+// ---------------- B1: foreign cap derived from the roster (overseas shared between the two teams) ----------------
 async function sectionForeign() {
   const S = await startServer({ VPL_NEW_MS: '220', VPL_BID_MS: '220', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
+    const OVERSEAS = 9;
+    const CAP = 8;   // fixed overseas limit per team (MAX 15 means the squad never fills first)
     const roster = [];
-    for (let i = 1; i <= 9; i++) roster.push(P('Overseas ' + i, 'BAT', 100, 1));
-    roster.push(P('Local Lad', 'BAT', 100, 0));
+    for (let i = 1; i <= OVERSEAS; i++) roster.push(P('Overseas ' + i, 'BAT', 100, 1));
+    for (let i = 1; i <= 3; i++) roster.push(P('Local ' + i, 'BAT', 100, 0));   // locals so the squad can never fill before the overseas cap
     await setRoster(S.port, roster);
     const { A, B } = await pair(S.port);
-    let pickStop = false;
-    const pickLoop = setInterval(() => {
-      for (const c of [A, B]) {
-        const st = c.state; if (!st || st.phase !== 'pick' || st.pickTurn !== c.seat) continue;
-        const t = st.teams[c.seat]; const nm = t.pickable && t.pickable[0]; if (nm) c.s.emit('pick', nm);
-      }
-    }, 25);
     // A buys base on every lot it is allowed to bid on; B never bids.
     let checked = false, tried = -1;
     const tEnd = Date.now() + 26000;
     while (Date.now() < tEnd && !checked) {
       const st = A.state;
-      if (st && st.phase === 'live' && !st.paused && st.cur && st.lead !== 0 && st.teams[0].can && st.lot !== tried) {
+      if (st && st.phase === 'live' && !st.paused && st.cur && st.cur.foreign && st.lead !== 0 && st.teams[0].can && st.lot !== tried) {
         tried = st.lot; bid(A, st.teams[0].can ? st.next : 0, st.lot);
       }
-      if (st && st.phase === 'live' && !st.paused && st.cur && st.teams[0].can === false && st.cur.foreign && st.teams[0].foreignCount === 8 && st.lead === null && st.bids === 0 && st.lot !== tried) {
+      if (st && st.phase === 'live' && !st.paused && st.cur && st.teams[0].can === false && st.cur.foreign && st.teams[0].foreignCount === CAP && st.lead === null && st.bids === 0 && st.lot !== tried) {
         tried = st.lot;
+        assert(st.foreignMax === CAP, 'server reports the fixed overseas limit: ' + st.foreignMax);
         assert(st.teams[0].why === 'foreign', 'reason is foreign limit: ' + st.teams[0].why);
         const r = await bid(A, st.cur.base, st.lot);
         assert(!r.ok && r.reason === 'limit', 'bid over foreign limit rejected with limit: ' + JSON.stringify(r));
         const after = A.state;
-        assert(after.teams[0].foreignCount === 8 && after.lead === null, 'no 9th foreigner added');
+        assert(after.teams[0].foreignCount === CAP && after.lead === null, 'no extra foreigner added past the cap');
         checked = true;
       }
       await sleep(8);
     }
-    clearInterval(pickLoop);
     assert(checked, 'foreign limit scenario reached');
-    console.log('ok: foreign limit — 8 overseas max, 9th blocked with "foreign" reason even though purse allows');
+    console.log('ok: foreign limit — ' + CAP + ' overseas max per team (fixed rule) with ' + OVERSEAS + ' in the pool, the next one blocked with "foreign" even though purse allows');
     A.close(); B.close();
   } finally { S.stop(); }
 }
@@ -222,7 +224,9 @@ async function sectionForeign() {
 async function sectionMoneyAndRound2() {
   const S = await startServer({ VPL_NEW_MS: '200', VPL_BID_MS: '200', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
-    await setRoster(S.port, [P('Money One', 'BAT', 5000), P('Money Two', 'BAT', 5000), P('Money Three', 'BAT', 5000), P('Money Four', 'BAT', 5000)]);
+    // 30 players at ₹5,000: with the roster-derived min (12) a team that already spent ₹5,000 is capped at ₹4,000.
+    const moneyRoster = []; for (let i = 1; i <= 30; i++) moneyRoster.push(P('Money ' + String(i).padStart(2, '0'), 'BAT', 5000));
+    await setRoster(S.port, moneyRoster);
     const { A, B } = await pair(S.port);
     const seen = { reserve: false, bothStuck: false, round2: false, lots: [] };
     const tEnd = Date.now() + 20000;
@@ -243,7 +247,8 @@ async function sectionMoneyAndRound2() {
             // both captains blocked at the same price (purse keeps a reserve for 12 slots)
             const whyA = tA.why, whyB = tB.why;
             assert(whyA === 'reserve' && whyB === 'reserve', 'both blocked by reserve: ' + whyA + '/' + whyB);
-            assert(tA.max === 4000 && tB.max === 4000, 'max bid shown as 4000 while blocked (₹100 kept for each of the other 10 slots): ' + tA.max);
+            const cap = 10000 - 5000 - Math.max(0, (st.minSquad - 1) - 1) * 100;
+            assert(tA.max === cap && tB.max === cap, 'max bid shown as ' + cap + ' while blocked (₹100 kept for each other needed slot): ' + tA.max);
             const r = await bid(A, st.cur.base, st.lot);
             assert(!r.ok && r.reason === 'limit', 'reserve-blocked bid rejected: ' + JSON.stringify(r));
             const r2 = await bid(B, st.cur.base, st.lot);
@@ -261,58 +266,58 @@ async function sectionMoneyAndRound2() {
     assert(fin.teams[0].squadCount === 1 && fin.teams[1].squadCount === 1, 'one buy each: ' + fin.teams.map(t => t.squadCount));
     assert(fin.teams[0].budget === 5000 && fin.teams[1].budget === 5000, 'each spent 5000');
     assert(fin.teams[0].max === 5000, 'max bid at done is the remaining purse: ' + fin.teams[0].max);
-    const names = [...fin.teams.flatMap(t => t.squad.map(p => p.name)), ...fin.unsold.map(p => p.name)].sort();
-    assert(JSON.stringify(names) === JSON.stringify(['Money Four', 'Money One', 'Money Three', 'Money Two']), 'all 4 players accounted for once at done: ' + JSON.stringify(names));
-    assert(fin.unsold.length === 2, '2 unsold: ' + fin.unsold.length);
+    const names = [...fin.teams.flatMap(t => t.squad.map(p => p.name)), ...fin.unsold.map(p => p.name)];
+    assert(names.length === 30 && new Set(names).size === 30, 'all 30 players accounted for once at done: ' + names.length + ' / ' + new Set(names).size);
+    assert(fin.unsold.length === 28, '28 unsold (nobody can reach them): ' + fin.unsold.length);
     assert(fin.soldLog.length === 2 && fin.soldLog.every(x => x.bids === 1), 'soldLog has the 2 base buys only');
     assert(fin.awards && fin.awards.costliest && fin.awards.bargain && fin.awards.war, 'awards computed: ' + JSON.stringify(fin.awards));
     noId(fin, 'final state');
-    console.log('ok: reserve keeps ₹100 per needed slot (max 4000 after ₹5000 buy), nobody-can-bid lot goes unsold, round 2 re-offers unsold, all players accounted for at done');
+    console.log('ok: reserve keeps ₹100 per needed slot (roster-derived min), nobody-can-bid lot goes unsold, round 2 re-offers unsold, all players accounted for at done');
     A.close(); B.close();
   } finally { S.stop(); }
 }
 
-// ---------------- B3: squad full (15) + short-squad picking alternation / offline / rejoin ----------------
+// ---------------- B3: squad full (roster-derived cap) + end-of-auction auto-fill ----------------
 async function sectionSquadFull() {
   const S = await startServer({ VPL_NEW_MS: '130', VPL_BID_MS: '130', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
     const roster = []; for (let i = 1; i <= 16; i++) roster.push(P('Filler ' + i, 'BAT', 100));
     await setRoster(S.port, roster);
     const { A, B } = await pair(S.port);
+    const R = 16, MX = A.state.maxSquad, MN = A.state.minSquad;   // fixed limits: max 15, min 12
+    assert(MX === 15 && MN === 12, 'fixed squad limits: max ' + MX + ', min ' + MN);
     let full = false, tried = -1;
     const tEnd = Date.now() + 25000;
     while (Date.now() < tEnd && !full) {
       const st = A.state;
       if (st && st.phase === 'live' && !st.paused && st.cur && st.lot !== tried) {
         const tA = st.teams[0];
-        if (tA.squadCount < 15 && st.lead === null && tA.can && st.bids === 0) { tried = st.lot; bid(A, st.next, st.lot); }
-        else if (tA.squadCount >= 15 && st.lead === null && st.bids === 0 && st.lot !== tried) {
+        if (tA.squadCount < MX && st.lead === null && tA.can && st.bids === 0) { tried = st.lot; bid(A, st.next, st.lot); }
+        else if (tA.squadCount >= MX && st.lead === null && st.bids === 0 && st.lot !== tried) {
           tried = st.lot;
-          assert(tA.squadCount === 15 && tA.squadFull !== true, 'A has 15');
-          assert(tA.can === false && tA.why === 'squad_full', '15/15 -> squad_full: ' + JSON.stringify({ can: tA.can, why: tA.why }));
+          assert(tA.squadCount === MX, 'A has ' + MX);
+          assert(tA.can === false && tA.why === 'squad_full', MX + '/' + MX + ' -> squad_full: ' + JSON.stringify({ can: tA.can, why: tA.why }));
           const r = await bid(A, st.cur.base, st.lot);
           assert(!r.ok && r.reason === 'limit', 'bid with full squad rejected: ' + JSON.stringify(r));
           full = true;
-        } else if (tA.squadCount < 15 && st.lead === null && tA.can === false) {
-          // A blocked by reserve before reaching 15? (15 x 100 = 1500, never happens) — fail loudly
+        } else if (tA.squadCount < MX && st.lead === null && tA.can === false) {
+          // A blocked by reserve before reaching the cap? (MX x 100 = 800, never happens) — fail loudly
           throw new Error('A unexpectedly blocked at ' + tA.squadCount + ': ' + tA.why);
         }
       }
       await sleep(6);
     }
-    assert(full, 'A reached 15 players and squad_full was enforced');
-    // B is short (0 players) and the leftover lot (unsold in round 2) fits B, so the auction enters pick phase for B.
-    const stPick = await A.waitState(s => s.phase === 'pick', 6000, 'pick phase for B');
-    assert(stPick.pickTurn === 1 && stPick.teams[1].online && stPick.teams[1].pickable.length === 1 && stPick.teams[0].pickable.length === 0, 'B gets the pick turn and sees the 1 leftover: ' + JSON.stringify({ pickTurn: stPick.pickTurn, pickable: stPick.teams[1].pickable }));
-    assert(B.state.phase === 'pick' && B.state.pickTurn === 1, 'B client sees pick phase');
-    B.s.emit('pick', stPick.teams[1].pickable[0]);
-    const st = await A.waitState(s => s.phase === 'done', 4000, 'done after B picks the leftover');
+    assert(full, 'A reached ' + MX + ' players and squad_full was enforced');
+    // Auto-fill at the end: B was short, so the leftover players top B up to the minimum at base price.
+    const st = await A.waitState(s => s.phase === 'done', 8000, 'done after auto-fill');
     const tA = st.teams[0], tB = st.teams[1];
-    assert(tA.squadCount === 15 && tB.squadCount === 1, 'final squads 15 + 1: ' + tA.squadCount + '/' + tB.squadCount);
-    assert(st.unsold.length === 0 && st.soldLog.length === 16, 'nothing unsold, 16 logged: ' + st.unsold.length + '/' + st.soldLog.length);
+    const expectB = Math.min(MN, R - MX);
+    assert(tA.squadCount === MX && tB.squadCount === expectB, 'final squads ' + MX + ' + ' + expectB + ' (B topped up to the min from the leftovers): ' + tA.squadCount + '/' + tB.squadCount);
+    assert(st.unsold.length === R - MX - expectB && st.soldLog.length === MX + expectB, 'leftovers unsold, sales logged: ' + st.unsold.length + '/' + st.soldLog.length);
+    assert(st.soldLog.some(x => x.auto), 'the short squad was auto-filled at base price');
     const names = [...st.teams.flatMap(t => t.squad.map(p => p.name)), ...st.unsold.map(p => p.name)];
-    assert(names.length === 16 && new Set(names).size === 16, 'all 16 players accounted for once (squads + unsold): ' + names.length + ' unique ' + new Set(names).size);
-    console.log('ok: squad full at 15 blocks bidding, leftover lot goes unsold then pick phase hands it to the short captain at base price, all 16 players accounted for once');
+    assert(names.length === R && new Set(names).size === R, 'all ' + R + ' players accounted for once (squads + unsold): ' + names.length + ' unique ' + new Set(names).size);
+    console.log('ok: squad full at the roster-derived cap (' + MX + ') blocks bidding, the leftovers auto-fill the short captain up to the min (' + MN + ') at base price, all ' + R + ' accounted for once');
     A.close(); B.close();
   } finally { S.stop(); }
 }
@@ -320,109 +325,58 @@ async function sectionSquadFull() {
 async function sectionPicking() {
   const S = await startServer({ VPL_NEW_MS: '160', VPL_BID_MS: '160', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
-    await setRoster(S.port, [P('Pick One', 'BAT', 100), P('Pick Two', 'WK', 100), P('Pick Three', 'AR', 100), P('Pick Four', 'FAST', 100), P('Pick Five', 'SPIN', 100), P('Pick Six', 'BAT', 100)]);
+    const R = 10;
+    const roster = []; for (let i = 1; i <= R; i++) roster.push(P('Pick ' + String(i).padStart(2, '0'), i % 3 === 0 ? 'WK-BAT' : 'BAT', 100));
+    await setRoster(S.port, roster);
     const { A, B } = await pair(S.port);
-    // A buys the first 2 lots, B buys the 3rd, the other 3 go unsold -> round 2 -> unsold -> pick phase
-    let tried = -1, aBuys = 0, bBuys = 0;
-    const tEnd = Date.now() + 20000;
-    while (Date.now() < tEnd) {
-      const st = A.state;
-      if (!st || st.phase !== 'live' || st.paused || !st.cur) { if (st && st.phase === 'pick') break; await sleep(6); continue; }
-      if (st.lot !== tried && st.lead === null && st.bids === 0) {
-        tried = st.lot;
-        if (aBuys < 2 && st.round === 1) { if (await bid(A, st.cur.base, st.lot).then(r => r.ok)) aBuys++; }
-        else if (bBuys < 1 && st.round === 1) { if (await bid(B, st.cur.base, st.lot).then(r => r.ok)) bBuys++; }
-      }
-      await sleep(6);
-    }
-    let st = await A.waitState(s => s.phase === 'pick', 6000, 'pick phase');
-    await B.waitState(s => s.phase === 'pick', 3000, 'pick phase B');
-    noId(st, 'pick state');
-    assert(st.teams[0].squadCount === 2 && st.teams[1].squadCount === 1, 'short squads 2/1: ' + st.teams[0].squadCount + '/' + st.teams[1].squadCount);
-    assert(st.unsold.length === 3, '3 unsold offered at base price: ' + st.unsold.length);
-    assert(st.pickTurn === 0, 'A picks first: ' + st.pickTurn);
-    const A0 = st.teams[0], B0 = st.teams[1];
-    assert(A0.pickable.length === 3 && A0.pickable.every(n => st.unsold.some(u => u.name === n)), 'A sees the 3 pickable names');
-    assert(B0.pickable.length === 0, 'B sees no pickable names on A\'s turn');
-    const first = A0.pickable[0];
-    // non-turn captain and bogus names are ignored
-    B.s.emit('pick', first); A.s.emit('pick', 'Nobody At All');
-    await sleep(120);
-    st = A.state;
-    assert(st.phase === 'pick' && st.pickTurn === 0 && st.unsold.length === 3 && st.teams[0].squadCount === 2, 'picks from wrong captain or unknown name ignored');
-    // A picks -> turn alternates to B, at base price, logged with 0 bids
-    A.s.emit('pick', first);
-    st = await A.waitState(s => s.teams[0].squadCount === 3, 2000, 'A pick');
-    assert(st.pickTurn === 1 && st.unsold.length === 2 && st.teams[1].pickable.length === 2 && st.teams[0].pickable.length === 0, 'turn alternates to B after A picks: ' + st.pickTurn);
-    const log = st.soldLog[st.soldLog.length - 1];
-    assert(log.name === first && log.price === 100 && log.base === 100 && log.bids === 0 && log.teamIndex === 0, 'pick logged at base price with 0 bids: ' + JSON.stringify(log));
-    noId(log, 'soldLog pick entry');
-    // B drops offline mid-pick: turn must fall back to A (never stuck)
-    B.close();
-    st = await A.waitState(s => s.teams[1].online === false && s.pickTurn === 0, 2000, 'turn falls back to A when B goes offline');
-    assert(st.teams[0].pickable.length === 2, 'A can pick while B is offline');
-    const second = st.teams[0].pickable[0];
-    A.s.emit('pick', second);
-    st = await A.waitState(s => s.teams[0].squadCount === 4, 2000, 'A picks again while B offline');
-    assert(st.pickTurn === 0 && st.unsold.length === 1 && st.teams[0].pickable.length === 1, 'A keeps the turn while B is offline (no deadlock): ' + st.pickTurn);
-    // B reconnects (new tab, same token): must NOT steal the turn from A; after A picks, turn goes to B if it can pick
-    const B2 = new Client(S.port, 'Cap B', 'tok-b'); await B2.connect(); B2.join();
-    await B2.waitState(s => s.phase === 'pick', 3000, 'B2 pick');
-    st = await A.waitState(s => s.teams[1].online === true, 2000, 'B back online');
-    assert(st.pickTurn === 0 && B2.seat === 1, 'rejoin keeps the playable turn with A: pickTurn=' + st.pickTurn + ' seat=' + B2.seat);
-    const third = st.teams[0].pickable[0];
-    A.s.emit('pick', third);
-    st = await A.waitState(s => s.phase === 'done', 3000, 'done after last unsold picked');
-    assert(st.teams[0].squadCount === 5 && st.teams[1].squadCount === 1, 'final 5 + 1: ' + st.teams[0].squadCount + '/' + st.teams[1].squadCount);
-    assert(st.unsold.length === 0 && st.soldLog.length === 6 && st.pickTurn === null, 'unsold consumed, 6 in soldLog, pickTurn cleared');
-    const picks = st.soldLog.filter(x => x.bids === 0);
-    assert(picks.length === 3 && picks.every(x => x.price === x.base && x.team === 'Alpha'), '3 base-price picks by Alpha logged');
-    assert(st.awards && st.awards.costliest && st.awards.costliest.name && st.awards.war, 'awards include picks: ' + JSON.stringify(st.awards));
-    noId(st, 'done state after pick');
-    console.log('ok: short-squad picking — alternates captains, wrong-turn/bogus picks ignored, offline turn falls back, rejoin never steals, base price, logs + awards, ends done');
-    A.close(); B2.close();
+    // Nobody bids: every lot goes unsold (round 1 + round 2), then the end-of-auction fill tops both squads up.
+    const st = await A.waitState(s => s.phase === 'done', 20000, 'done after auto-fill');
+    noId(st, 'auto-fill state');
+    const MX = st.maxSquad, MN = st.minSquad;
+    assert(MX === 15 && MN === 12, 'fixed squad limits: max ' + MX + ', min ' + MN);
+    assert(st.teams[0].squadCount === Math.ceil(R / 2) && st.teams[1].squadCount === Math.floor(R / 2), 'the small pool is split evenly between the two squads: ' + st.teams.map(t => t.squadCount).join('/'));
+    assert(st.unsold.length === 0 && st.soldLog.length === R, 'all ' + R + ' accounted for (sold + unsold): ' + (st.soldLog.length + st.unsold.length));
+    const autos = st.soldLog.filter(x => x.auto);
+    assert(autos.length === R && autos.every(x => x.price === x.base && x.bids === 0), 'every auto-fill is at base price with 0 bids: ' + JSON.stringify(autos.slice(0, 3).map(x => [x.name, x.team, x.price])));
+    assert(autos.filter(x => x.teamIndex === 0).length === Math.ceil(R / 2) && autos.filter(x => x.teamIndex === 1).length === Math.floor(R / 2), 'leftovers split evenly: ' + JSON.stringify(autos.map(x => x.teamIndex)));
+    assert(st.awards && st.awards.costliest && st.awards.war, 'awards include the auto-fills: ' + JSON.stringify(st.awards));
+    console.log('ok: short-squad auto-fill — a small pool is split evenly at base price, 0 bids, logged + awarded, ends done');
+    A.close(); B.close();
   } finally { S.stop(); }
 }
 
-// ---------------- B4: pause limits (2 each), auto-resume, offline holds pause, cancel ----------------
+// ---------------- B4: unlimited pause, auto-end, presence never pauses, pauser-away lifts the pause ----------------
 async function sectionPause() {
-  const S = await startServer({ VPL_NEW_MS: '5000', VPL_BID_MS: '3000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '380', VPL_CANCEL_MS: '700' });
+  const S = await startServer({ VPL_NEW_MS: '8000', VPL_BID_MS: '3000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '500', VPL_AWAY_MS: '400' });
   try {
-    await setRoster(S.port, [P('Pause One', 'BAT', 200), P('Pause Two', 'WK', 200)]);
+    await setRoster(S.port, [P('Pause One', 'BAT', 200), P('Pause Two', 'WK-BAT', 200)]);
     const { A, B } = await pair(S.port);
-    await A.waitState(s => s.phase === 'live' && s.cur && s.teams[0].pauses === 2, 3000, 'start');
-    for (let n = 1; n <= 2; n++) {
+    await A.waitState(s => s.phase === 'live' && s.cur, 3000, 'start');
+    // unlimited pause/resume; bids are rejected while paused
+    for (let n = 0; n < 3; n++) {
       A.s.emit('pause');
-      let st = await A.waitState(s => s.paused && s.paused === 'Alpha', 2000, 'paused ' + n);
-      assert(st.teams[0].pauses === 2 - n, 'pause count decremented: ' + st.teams[0].pauses);
+      const st = await A.waitState(s => s.paused === 'Alpha', 2000, 'paused ' + n);
       assert((await bid(B, st.next, st.lot)).reason === 'paused', 'bid rejected while paused');
-      st = await A.waitState(s => !s.paused, 3000, 'auto resume ' + n);
-      assert(st.teams[0].pauses === 2 - n, 'count stays after auto resume');
+      A.s.emit('resume');
+      await A.waitState(s => !s.paused, 2000, 'resume ' + n);
     }
-    // third pause is refused (still 2 pauses spent)
-    A.s.emit('pause'); await sleep(160);
-    assert(A.state.paused === null && A.state.teams[0].pauses === 0, 'third pause refused: ' + JSON.stringify({ paused: A.state.paused, pauses: A.state.teams[0].pauses }));
-    // a captain leaving auto-pauses and the auto-pause timer must NOT resume while they are offline
+    // either captain may resume
+    A.s.emit('pause'); await A.waitState(s => s.paused === 'Alpha');
+    B.s.emit('resume'); await A.waitState(s => !s.paused, 2000, 'resume by the other captain');
+    // a pause auto-ends on the server clock
+    A.s.emit('pause'); await A.waitState(s => s.paused === 'Alpha');
+    await A.waitState(s => !s.paused, 2500, 'pause auto-ends');
+    // presence never pauses: a captain dropping out leaves the clock running
     B.close();
-    let st = await A.waitState(s => !!s.paused && s.teams[1].online === false, 2000, 'auto pause on disconnect');
-    assert(st.paused === 'Beta' && st.canResume === false && st.teams[1].online === false, 'pause names the missing team and resume stays locked: ' + JSON.stringify({ paused: st.paused, canResume: st.canResume, online: st.teams.map(t => t.online) }));
-    const pausedAt = Date.now();
-    // cancel is refused right after the disconnect (inside the grace window)
-    A.s.emit('cancel'); await sleep(100);
-    assert(A.state.paused && A.state.teams.length === 2, 'cancel refused before the cancel window');
-    // the auto-pause timer (VPL_PAUSE_MS) must NOT resume while the captain is still offline
-    await sleep(800);
-    st = A.state;
-    assert(st.paused && st.teams[1].online === false, 'pause still held after auto-resume time while captain offline: ' + st.paused);
-    assert(st.pauseLeft === null, 'pauseLeft null for offline hold');
-    assert(Date.now() >= pausedAt + 800, 'waited past the cancel window');
-    // cancel is accepted once the offline wait has elapsed
-    await sleep(350);
-    A.s.emit('cancel');
-    await A.waitState(s => s.phase === 'lobby' && s.teams.length === 0, 2500, 'reset to lobby after cancel');
-    assert(A.seat === -1, 'seat cleared after reset');
-    console.log('ok: 2 pauses per captain, auto-resume, bids blocked while paused, disconnect pause never auto-resumes, cancel refused early and accepted after the wait');
+    const st = await A.waitState(s => s.teams[1].state === 'away', 2500, 'B away');
+    assert(st.phase === 'live' && !st.paused, 'no auto-pause when a captain leaves: ' + JSON.stringify({ phase: st.phase, paused: st.paused }));
+    // a pause by a captain who then leaves is lifted automatically
+    A.s.emit('pause'); await A.waitState(s => s.paused === 'Alpha');
     A.close();
+    const B2 = new Client(S.port, 'Cap B', 'tok-b'); await B2.connect(); B2.join();
+    await B2.waitState(s => !s.paused, 3000, 'pause lifted when the pauser is away');
+    console.log('ok: unlimited pause/resume, bids blocked while paused, pause auto-ends, presence never pauses, pauser-away lifts the pause');
+    A.close(); B2.close();
   } finally { S.stop(); }
 }
 
@@ -433,7 +387,7 @@ async function sectionPeople() {
     await setRoster(S.port, [P('People One', 'WK-BAT', 200), P('People Two', 'BAT', 200)]);
     // A joins with a long emoji name (20 code points clip) containing HTML
     const rawName = '😀'.repeat(12) + '<img src=x onerror=alert(1)>';
-    const A = new Client(S.port, 'A', 'tok-a'); await A.connect();
+    let A = new Client(S.port, 'A', 'tok-a'); await A.connect();
     A.join(rawName, 'tok-a');
     await A.waitState(s => s.phase === 'lobby', 3000, 'lobby');
     await sleep(60);
@@ -449,12 +403,13 @@ async function sectionPeople() {
     const X = new Client(S.port, 'X', 'tok-x'); await X.connect(); X.join(rawName, 'tok-x');
     await X.waitState(s => s.teams.length === 1, 3000, 'X lobby'); await sleep(50);
     assert(X.seat === -1, 'same nickname does not take the captain seat');
-    // two tabs with the same token: both are the captain; closing one keeps the seat online
+    // same login in a second tab: the newer socket replaces the older one and keeps the seat online
     const T = new Client(S.port, 'T', 'tok-a'); await T.connect(); T.join(rawName, 'tok-a');
-    await T.waitState(s => s.phase === 'lobby', 3000, 'tab 2'); await sleep(50);
-    assert(T.seat === 0 && A.seat === 0, 'both tabs share seat 0');
-    T.close(); await sleep(150);
-    st = A.state; assert(st.teams[0].online === true, 'closing one of two tabs keeps captain online');
+    await T.waitState(s => s.phase === 'lobby', 3000, 'tab 2'); await sleep(200);
+    assert(T.seat === 0, 'second tab takes the captain seat');
+    assert(A.s.connected === false, 'the older tab is dropped by the newer one');
+    A = T;   // continue the run with the surviving tab
+    assert(A.seat === 0, 'the surviving tab keeps the captain seat');
     // second captain in
     const B = new Client(S.port, 'Cap B', 'tok-b'); await B.connect(); B.join('Cap B', 'tok-b');
     await B.waitState(s => s.phase === 'lobby', 3000, 'B lobby'); await sleep(40);
@@ -497,39 +452,31 @@ async function sectionPeople() {
     assert(recent.length >= 3 && recent.length < 7, 'burst cap drops messages past 6 per 8s (first msg + big msg took 2 slots): ' + JSON.stringify(recent));
     st = A.state;
     assert(A.state.teams[0].online === true && A.state.teams[1].online === true, 'both captains online');
-    // disconnect the real captain (both A sockets closed) -> auto pause; spectator still sees it
+    // the captain drops out: the seat is held (away), the clock keeps running, nothing auto-pauses
     A.close(); A2.close();
-    st = await B.waitState(s => s.paused && s.teams[0].online === false, 2500, 'A offline -> pause');
-    assert(st.paused === st.teams[0].name, 'pause names the team that left: ' + JSON.stringify({ paused: st.paused, name: st.teams[0].name }));
-    // A returns with a new socket: back in seat 0, online; both captains online again -> Resume button works
+    st = await B.waitState(s => s.teams[0].online === false, 2500, 'A offline');
+    assert(st.phase === 'live' && !st.paused, 'a captain leaving never pauses the auction: ' + JSON.stringify({ phase: st.phase, paused: st.paused }));
+    // A returns with a new socket: back in seat 0, online again
     const A3 = new Client(S.port, 'A', 'tok-a'); await A3.connect(); A3.join(rawName, 'tok-a');
     st = await B.waitState(s => s.teams[0].online === true && s.teams.every(t => t.online), 3000, 'A back online');
-    assert(A3.seat === 0 && st.phase === 'live' && !!st.paused, 'A back in seat 0, pause held until someone taps Resume');
-    A3.s.emit('resume');
-    st = await B.waitState(s => !s.paused, 3000, 'resumed after reconnect');
-    assert(st.phase === 'live' && st.cur, 'auction resumes with both captains back');
-    console.log('ok: people/network — long emoji+HTML names clipped safely, same nickname, third person, two tabs, mid-auction spectator, refresh restores seat+state, chat gap+burst cap+emoji-safe clip, leave/return resumes');
+    assert(A3.seat === 0 && st.phase === 'live', 'A back in seat 0: ' + A3.seat);
+    console.log('ok: people/network — long emoji+HTML names clipped safely, same nickname, third person, second tab replaces the first, mid-auction spectator, refresh restores seat+state, chat gap+burst cap+emoji-safe clip, presence never pauses');
     B.close(); C.close(); A3.close();
   } finally { S.stop(); }
 }
 
-// ---------------- E: real 40-player roster appears exactly once; WK-BAT; first-load budget ----------------
+// ---------------- E: real roster (players.js) appears exactly once; WK-BAT; first-load budget ----------------
 const REAL_ROSTER = require('../players.js');
 async function sectionRoster() {
-  assert(REAL_ROSTER.length === 40, 'players.js has 40 players: ' + REAL_ROSTER.length);
+  const N = REAL_ROSTER.length;
+  assert(N >= 24, 'players.js has a full roster: ' + N);
   const wkbat = REAL_ROSTER.filter(p => p.role === 'WK-BAT');
-  assert(wkbat.length === 6, '6 WK-BAT players in the roster: ' + wkbat.length);
+  assert(wkbat.length >= 3, 'the roster has WK-BAT players: ' + wkbat.length);
   const S = await startServer({ VPL_NEW_MS: '120', VPL_BID_MS: '120', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
   try {
-    await setRoster(S.port, REAL_ROSTER.map(({ id, ord, ...p }) => p));   // this section wants the real 40, not a leftover file
+    await setRoster(S.port, REAL_ROSTER.map(({ id, ord, ...p }) => p));   // this section wants the real roster, not a leftover file
     const { A, B } = await pair(S.port);
-    // Bots: both bid base on every lot they can; both pick first pickable in pick phase.
-    const pickLoop = setInterval(() => {
-      for (const c of [A, B]) {
-        const st = c.state; if (!st || st.phase !== 'pick' || st.pickTurn !== c.seat) continue;
-        const t = st.teams[c.seat]; const nm = t.pickable && t.pickable[0]; if (nm) c.s.emit('pick', nm);
-      }
-    }, 20);
+    // Bots: both bid base on every lot they can.
     const tiers = new Map(); // round: [names in order]
     let lastLot = -1;
     const tEnd = Date.now() + 60000;
@@ -551,152 +498,146 @@ async function sectionRoster() {
       }
       await sleep(6);
     }
-    clearInterval(pickLoop);
     const fin = A.state;
     assert(fin.phase === 'done', 'full roster auction finishes: ' + fin.phase);
     const sold = fin.teams.flatMap(t => t.squad.map(p => p.name));
     const unsold = fin.unsold.map(p => p.name);
     const all = [...sold, ...unsold];
     const rosterNames = REAL_ROSTER.map(p => p.name);
-    assert(all.length === 40 && new Set(all).size === 40, 'squads + unsold = 40 unique players: ' + all.length + ' / ' + new Set(all).size);
-    assert(rosterNames.every(n => all.includes(n)) && all.every(n => rosterNames.includes(n)), 'squads + unsold are exactly the 40 roster players');
+    assert(all.length === N && new Set(all).size === N, 'squads + unsold = ' + N + ' unique players: ' + all.length + ' / ' + new Set(all).size);
+    assert(rosterNames.every(n => all.includes(n)) && all.every(n => rosterNames.includes(n)), 'squads + unsold are exactly the ' + N + ' roster players');
     assert(fin.soldLog.length === sold.length, 'soldLog has one entry per sold player: ' + fin.soldLog.length + ' vs ' + sold.length);
     assert(new Set(fin.soldLog.map(x => x.name)).size === fin.soldLog.length, 'no player sold twice');
-    // Round 1 offers each player at most once. The auction may stop early once both squads are full (30 sold),
-    // in which case the lots never offered must still be listed as unsold (covered by the 40-unique check above).
+    // Round 1 offers each player at most once. Both squads fill at 30 sold, so with a larger roster the auction
+    // stops early and the lots never offered must still be listed as unsold (covered by the unique check above).
     const r1 = tiers.get(1) || [];
-    assert(r1.length === 30 ? sold.length === 30 : r1.length === 40, 'round 1 offers all 40 players, or stops at 30 sold with both squads full: ' + r1.length + ' lots, ' + sold.length + ' sold');
+    const MX = fin.maxSquad;
+    const offered = Math.min(N, MX * 2);
+    assert(r1.length === offered && sold.length === offered, 'round 1 offers ' + offered + ' lots (both squads full at ' + MX + '): ' + r1.length + ' lots, ' + sold.length + ' sold');
     assert(new Set(r1).size === r1.length && r1.every(n => rosterNames.includes(n)), 'round 1 never offers the same player twice: ' + r1.length + ' lots, ' + new Set(r1).size + ' unique');
     const leftovers = unsold.filter(n => !r1.includes(n));
-    assert(r1.length + leftovers.length === 40, 'every roster player was either offered as a lot or listed unsold at the end: ' + r1.length + ' + ' + leftovers.length);
-    if (r1.length === 40) {
+    assert(r1.length + leftovers.length === N, 'every roster player was either offered as a lot or listed unsold at the end: ' + r1.length + ' + ' + leftovers.length);
+    if (r1.length === N) {
       const r1unsold = r1.filter(n => !sold.includes(n));
       const r2 = tiers.get(2) || [];
       assert(r2.length === r1unsold.length && new Set(r2).size === r2.length && r2.every(n => r1unsold.includes(n)), 'round 2 re-offers exactly the round-1 unsold players, once each (' + r2.length + ' of ' + r1unsold.length + ')');
     } else {
-      assert(fin.teams.every(t => t.squadCount === 15), 'early finish only when both squads are full (15 each): ' + fin.teams.map(t => t.squadCount));
+      assert(fin.teams.every(t => t.squadCount === MX), 'early finish only when both squads are full (' + MX + ' each): ' + fin.teams.map(t => t.squadCount));
       assert(tiers.get(2) === undefined, 'no round 2 needed when both squads fill in round 1');
     }
-    // WK-BAT preserved end-to-end: whichever of the 6 keepers were sold keep the raw role, the rest are unsold.
+    // WK-BAT preserved end-to-end: whichever keepers were sold keep the raw role, the rest are unsold.
     const wkInLog = fin.soldLog.filter(x => wkbat.some(w => w.name === x.name));
     const wkUnsold = fin.unsold.filter(x => wkbat.some(w => w.name === x.name));
     assert(wkInLog.every(x => x.role === 'WK-BAT') && wkUnsold.every(x => x.role === 'WK-BAT'), 'raw WK-BAT role preserved on sold + unsold payloads: ' + JSON.stringify([...wkInLog, ...wkUnsold].map(x => [x.name, x.role])));
     for (const w of wkbat) assert(wkInLog.some(x => x.name === w.name) || wkUnsold.some(x => x.name === w.name), 'WK-BAT keeper is sold or unsold: ' + w.name);
-    assert(wkInLog.length + wkUnsold.length === 6, 'all 6 WK-BAT players accounted for (sold or unsold): ' + wkInLog.length + ' + ' + wkUnsold.length);
-    assert(fin.soldLog.every(x => ['BAT', 'WK', 'WK-BAT', 'FAST', 'SPIN', 'AR'].includes(x.role)), 'only valid roles in soldLog');
-    noId(fin, '40-roster final state');
-    console.log(`ok: 40-player roster — round 1 offered ${r1.length} lots with no repeats (${leftovers.length} unoffered lots carried into unsold when both squads filled), squads+unsold = 40 unique (${sold.length} sold + ${unsold.length} unsold: ${unsold.length - leftovers.length} round-1/2 unsold + ${leftovers.length} never offered), 6 WK-BAT accounted for (${wkInLog.length} sold + ${wkUnsold.length} unsold) with the raw role intact`);
-    console.log('  squads: ' + fin.teams.map(t => `${t.name} ${t.squadCount}/15 spent ₹${10000 - t.budget}`).join(' | '));
+    assert(wkInLog.length + wkUnsold.length === wkbat.length, 'all ' + wkbat.length + ' WK-BAT players accounted for (sold or unsold): ' + wkInLog.length + ' + ' + wkUnsold.length);
+    assert(fin.soldLog.every(x => ['BAT', 'WK-BAT', 'FAST', 'SPIN', 'AR'].includes(x.role)), 'only valid roles in soldLog');
+    noId(fin, 'roster final state');
+    console.log(`ok: shipped roster — ${N} players; round 1 offered ${r1.length} lots with no repeats (${leftovers.length} unoffered lots carried into unsold when both squads filled), squads+unsold = ${N} unique (${sold.length} sold + ${unsold.length} unsold), ${wkbat.length} WK-BAT accounted for (${wkInLog.length} sold + ${wkUnsold.length} unsold) with the raw role intact`);
+    console.log('  squads: ' + fin.teams.map(t => `${t.name} ${t.squadCount}/${MX} spent ₹${10000 - t.budget}`).join(' | '));
     A.close(); B.close();
   } finally { S.stop(); }
 }
 
 // ---------------- F: store/static + first-load size ----------------
-// ---------------- E1: 3-second "next up" preview between players ----------------
+// ---------------- E1: short SOLD/UNSOLD beat with the next real card shown immediately ----------------
 
 async function sectionPreview() {
-  const S = await startServer({ VPL_NEW_MS: '500', VPL_BID_MS: '500', VPL_PREVIEW_MS: '600' });
+  const S = await startServer({ VPL_NEW_MS: '500', VPL_BID_MS: '500', PPL_TRANSITION_MS: '600' });
   try {
     await setRoster(S.port, [P('Prev One', 'BAT', 100), P('Prev Two', 'BAT', 100), P('Prev Three', 'SPIN', 100)]);
     const { A, B } = await pair(S.port);
     let st = await A.waitState(s => s.phase === 'live' && s.cur, 4000, 'first lot');
-    assert(st.preview === null && st.lot === 1, 'the very first lot starts straight away, no preview: ' + JSON.stringify({ preview: st.preview, lot: st.lot }));
+    assert(st.preview === null && !st.opening && st.bidOpen && st.lot === 1, 'the very first lot starts straight away with bidding open: ' + JSON.stringify({ preview: st.preview, opening: st.opening, bidOpen: st.bidOpen, lot: st.lot }));
     assert(st.endsIn > 0 && st.endsIn <= 500, 'server-synced opening window: ' + st.endsIn);
     const first = st.cur.name;
     assert((await bid(A, st.cur.base, st.lot)).ok, 'A opens the first lot at base');
-    st = await A.waitState(s => s.preview && s.cur === null, 4000, 'preview before the next lot');
-    const nxt = st.preview.name;
-    assert(nxt && nxt !== first && st.preview.base >= 100 && !('id' in st.preview), 'preview names the next player + base, no internal id: ' + JSON.stringify(st.preview));
-    assert(st.endsIn > 0 && st.endsIn <= 600, 'preview counts down on the server clock: ' + st.endsIn);
-    assert((await bid(A, st.preview.base, st.lot + 1)).reason === 'closed', 'bids are rejected during the preview');
-    st = await A.waitState(s => s.cur && s.cur.name === nxt, 3000, 'lot opens after the preview');
-    assert(st.preview === null && st.price === st.cur.base && st.bids === 0, 'preview clears when bidding opens: ' + JSON.stringify({ preview: st.preview, price: st.price, bids: st.bids }));
-    assert(st.lot === 2, 'lot counter only ticks when the lot really starts: ' + st.lot);
-    console.log('ok: preview — a short "next up" beat between players (name + base, bids rejected, server-synced countdown), first lot starts immediately');
+    st = await A.waitState(s => s.phase === 'live' && s.lot === 2 && s.cur && s.opening, 4000, 'next card shown during SOLD beat');
+    const nxt = st.cur.name;
+    assert(nxt && nxt !== first && st.preview === null, 'the next real player card is exposed immediately (no "Next up" placeholder): ' + JSON.stringify({ cur: nxt, preview: st.preview }));
+    assert(st.bidOpen === false && st.openIn > 0 && st.openIn <= 600, 'bidding stays locked for the short server-synced beat: ' + JSON.stringify({ bidOpen: st.bidOpen, openIn: st.openIn }));
+    const early = await bid(A, st.cur.base, st.lot);
+    assert(early.reason === 'opening', 'bids are rejected as opening during the beat: ' + JSON.stringify(early));
+    st = await A.waitState(s => s.cur && s.cur.name === nxt && !s.opening, 3000, 'bidding opens after the short beat');
+    assert(st.bidOpen === true && st.price === st.cur.base && st.bids === 0, 'bidding opens on the same real card at base: ' + JSON.stringify({ opening: st.opening, price: st.price, bids: st.bids }));
+    assert(st.transitionMs === 600, 'transition length is exposed for clients: ' + st.transitionMs);
+    assert(A.events.some(e => e.type === 'sold' && e.d.name === first), 'sold event fired for the previous player');
+    console.log('ok: SOLD beat — next real player card exposed immediately, bids locked as "opening" for the short server-synced beat, then bidding opens on the same lot');
     A.close(); B.close();
   } finally { S.stop(); }
 }
 
-// ---------------- E2: never stuck — resume after the grace, cancel later, abandoned game resets ----------------
+// ---------------- E2: never stuck — pause auto-ends, both-away partial, abandoned lobby resets ----------------
 
 async function sectionNeverStuck() {
-  const S = await startServer({ VPL_NEW_MS: '60000', VPL_BID_MS: '60000', VPL_PAUSE_MS: '350', VPL_RESUME_MS: '450', VPL_CANCEL_MS: '700', VPL_ABANDON_MS: '900' });
+  const S = await startServer({ VPL_NEW_MS: '60000', VPL_BID_MS: '60000', VPL_PAUSE_MS: '400', VPL_AWAY_MS: '400', VPL_BOTH_AWAY_MS: '1200' });
   try {
     await setRoster(S.port, [P('Stay One', 'BAT', 100), P('Stay Two', 'BAT', 100)]);
     const { A, B } = await pair(S.port);
-    let st = await A.waitState(s => s.phase === 'live' && s.cur, 4000, 'live');
-    B.close();
-    st = await A.waitState(s => s.paused && s.teams[1].online === false, 3000, 'pause when B leaves');
-    assert(st.canResume === false && st.paused === 'Beta', 'pause names the team that left and resume stays locked inside the grace period: ' + JSON.stringify({ paused: st.paused, canResume: st.canResume }));
-    st = await A.waitState(s => !s.paused, 6000, 'the auction picks itself up once the captain has been gone past the grace period');
-    assert(st.phase === 'live' && !!st.cur && st.teams[1].online === false, 'auction continues with one captain away: ' + JSON.stringify({ phase: st.phase, cur: st.cur && st.cur.name }));
-    // the captain who is still there can pause and resume by hand while the other is away
+    await A.waitState(s => s.phase === 'live' && s.cur, 4000, 'live');
+    // a pause auto-ends on the server clock without anyone touching it
     A.s.emit('pause');
-    st = await A.waitState(s => !!s.paused, 2000, 'manual pause by the captain who stayed');
-    A.s.emit('resume');
-    st = await A.waitState(s => !s.paused, 3000, 'manual resume with the other captain away');
-    // cancel once the missing captain is past the cancel window
+    await A.waitState(s => s.paused === 'Alpha', 2000, 'paused');
+    await A.waitState(s => !s.paused, 2500, 'pause auto-ends');
+    // a spectator always sees the live auction
     const spec = new Client(S.port, 'Spec', 'tok-spec'); await spec.connect(); spec.join();
-    await sleep(300);
-    A.s.emit('pause');
-    st = await A.waitState(s => !!s.paused, 2000, 'paused for the cancel check');
-    await sleep(1000);
-    A.s.emit('cancel');
-    st = await A.waitState(s => s.phase === 'lobby' && s.teams.length === 0, 4000, 'cancel after the cancel window resets');
-    assert(st.phase === 'lobby' && st.teams.length === 0, 'cancel accepted once the missing captain is past the window');
-    // abandoned game: both captains gone, only a spectator watching -> the server resets itself
-    A.close();                                  // the captain who stayed leaves too (same token as A2 otherwise)
-    const { A: A2, B: B2 } = await pair(S.port);
-    await A2.waitState(s => s.phase === 'live', 4000, 'live again');
-    const spec2 = new Client(S.port, 'Spec2', 'tok-spec2'); await spec2.connect(); spec2.join();
-    await sleep(150);
-    A2.close(); B2.close();
-    const back = await spec2.waitState(s => s.phase === 'lobby' && s.teams.length === 0, 8000, 'abandoned game resets itself');
-    assert(back.teams.length === 0 && back.phase === 'lobby', 'an abandoned auction resets to a clean lobby: ' + JSON.stringify({ phase: back.phase, teams: back.teams.length }));
-    console.log('ok: never stuck — the captain who stayed can resume after the grace period, cancel after the window, and an abandoned game (or lobby) resets itself');
-    A.close(); spec.close(); spec2.close();
+    await spec.waitState(s => s.phase === 'live', 3000, 'spectator sees live');
+    // both captains away -> partial results saved, then anyone can start a new auction
+    A.close(); B.close();
+    const st = await spec.waitState(s => s.phase === 'done', 6000, 'both away -> partial');
+    assert(st.result && st.result.partial === true, 'partial snapshot saved: ' + JSON.stringify(st.result && st.result.partial));
+    spec.s.emit('newLobby');
+    await spec.waitState(s => s.phase === 'lobby', 4000, 'anyone can start a new auction');
+    console.log('ok: never stuck — pause auto-ends, presence never pauses, both-away saves a partial and allows a new auction');
+    A.close(); B.close(); spec.close();
   } finally { S.stop(); }
+
+  // an abandoned lobby (a captain seated but never starting) resets itself
+  const S2 = await startServer({ VPL_NEW_MS: '60000', VPL_BID_MS: '60000', VPL_ABANDON_MS: '700' });
+  try {
+    await setRoster(S2.port, [P('Stay One', 'BAT', 100), P('Stay Two', 'BAT', 100)]);
+    const L = new Client(S2.port, 'Lone', 'tok-lone'); await L.connect(); L.join('Lone', 'tok-lone');
+    await L.waitState(s => s.phase === 'lobby', 3000, 'lobby');
+    await sleep(60); L.s.emit('captain', { name: 'Lone' });
+    await L.waitState(s => s.teams.length === 1, 3000, 'team seated');
+    const spec2 = new Client(S2.port, 'Spec2', 'tok-spec2'); await spec2.connect(); spec2.join();
+    await sleep(150);
+    L.close();
+    const back = await spec2.waitState(s => s.phase === 'lobby' && s.teams.length === 0, 6000, 'abandoned lobby resets itself');
+    assert(back.teams.length === 0, 'an abandoned lobby resets to clean');
+    console.log('ok: never stuck — an abandoned lobby resets itself');
+    L.close(); spec2.close();
+  } finally { S2.stop(); }
 }
 
-// ---------------- E3: pick clock — 30s per pick, then the cheapest eligible player is auto-picked ----------------
+// ---------------- E3: auto-fill respects affordability / reserve ----------------
 
 async function sectionPickClock() {
-  const S = await startServer({ VPL_NEW_MS: '160', VPL_BID_MS: '160', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '600' });
+  const S = await startServer({ VPL_NEW_MS: '160', VPL_BID_MS: '160', VPL_PREVIEW_MS: '0' });
   try {
-    // A spends ₹8,900 of its ₹10,000 on one star: its reserve for the last 10 slots (₹1,000) then leaves a
-    // maximum pick bid of ₹100, so the ₹200 leftovers can only be picked by B — which makes the offline
-    // auto-pick path deterministic.
-    await setRoster(S.port, [P('Costly Star', 'BAT', 8900), P('Mid Two', 'SPIN', 200), P('Mid Three', 'AR', 200)]);
+    // 30 players → min 12, max 15. A spends ₹8,900, so its reserve leaves a max bid of ₹100 — below the ₹200
+    // leftovers — so only B can be auto-filled.
+    const roster = [P('Costly Star', 'BAT', 8900)];
+    for (let i = 1; i <= 29; i++) roster.push(P('Mid ' + String(i).padStart(2, '0'), i % 2 ? 'SPIN' : 'AR', 200));
+    await setRoster(S.port, roster);
     const { A, B } = await pair(S.port);
     const tried = new Set();
     const tEnd = Date.now() + 15000;
     while (Date.now() < tEnd) {
       const st = A.state;
-      if (st && st.phase === 'pick') break;
-      // buy only the costly star: that leaves A with ₹0 max bid, so A can never pick and the turn is B's
-      if (st && st.phase === 'live' && st.cur && st.cur.name === 'Costly Star' && st.lead === null && st.bids === 0 && !tried.has(st.lot)) {
-        tried.add(st.lot);
-        await bid(A, st.cur.base, st.lot);
-      }
+      if (st && st.phase === 'done') break;
+      if (st && st.phase === 'live' && st.cur && st.cur.name === 'Costly Star' && st.lead === null && st.bids === 0 && !tried.has(st.lot)) { tried.add(st.lot); await bid(A, st.cur.base, st.lot); }
       await sleep(6);
     }
-    let st = await A.waitState(s => s.phase === 'pick', 8000, 'pick phase');
-    assert(st.teams[0].squadCount === 1 && st.unsold.length === 2, 'short squads after round 2: ' + JSON.stringify({ a: st.teams[0].squadCount, unsold: st.unsold.length }));
-    assert(st.pickTurn === 1 && st.pickLeft > 0 && st.pickDuration === 600, 'the turn goes to the captain who can still pick and the pick clock is exposed: ' + JSON.stringify({ turn: st.pickTurn, left: st.pickLeft, dur: st.pickDuration, teams: st.teams.map(t => ({ n: t.name, sq: t.squadCount, max: t.max, can: t.can, spent: 10000 - t.budget })), unsold: st.unsold.map(p => [p.name, p.base]) }));
-    const cheapest = st.unsold.slice().sort((a, b) => a.base - b.base)[0];
-    // B leaves before its clock runs out: the cheapest eligible player is still auto-picked for B
-    B.close();
-    st = await A.waitState(s => s.teams[1].online === false, 3000, 'B offline on its turn');
-    st = await A.waitState(s => s.teams[1].squadCount >= 1, 4000, 'auto-pick for the offline captain');
-    const auto = st.soldLog.filter(x => x.auto && x.team === 'Beta').pop();
-    assert(auto && auto.name === cheapest.name && auto.price === auto.base && auto.bids === 0, 'the cheapest eligible player is auto-picked at base for the offline captain: ' + JSON.stringify(auto || st.soldLog.map(x => [x.name, x.team, !!x.auto])));
-    assert(st.teams[1].online === false && st.teams[0].squadCount === 1, 'the offline captain was picked for without ever coming back: ' + JSON.stringify({ online: st.teams[1].online, a: st.teams[0].squadCount }));
-    assert(st.pickTurn === 1, 'the turn stays with the only picker: ' + st.pickTurn);
-    st = await A.waitState(s => s.phase === 'done', 4000, 'the auction finishes once the unsold list is empty');
-    assert(st.unsold.length === 0 && st.soldLog.filter(x => x.auto).length >= 2, 'every auto-pick is logged and the unsold list is drained: ' + JSON.stringify({ unsold: st.unsold.length, autos: st.soldLog.filter(x => x.auto).length }));
-    noId(st, 'pick-clock state');
-    console.log('ok: pick clock — a 30s timer per pick (600ms here) auto-picks the cheapest eligible player at base for whoever holds the turn, including a captain who is offline');
-    A.close();
+    const st = await A.waitState(s => s.phase === 'done', 8000, 'done');
+    const autos = st.soldLog.filter(x => x.auto);
+    const MN = st.minSquad, R = 30;
+    assert(st.teams[0].squadCount === 1 && st.teams[1].squadCount === MN, 'only the squad that can afford them is filled (B up to min ' + MN + '): ' + st.teams.map(t => t.squadCount).join('/'));
+    assert(autos.length === MN && autos.every(x => x.teamIndex === 1 && x.price === 200 && x.bids === 0), 'auto-fill respects the reserve/max bid: ' + JSON.stringify(autos.slice(0, 3).map(x => [x.name, x.teamIndex, x.price])));
+    assert(st.unsold.length === R - 1 - MN && st.soldLog.length === 1 + MN, 'all ' + R + ' players accounted for: ' + (st.soldLog.length + st.unsold.length));
+    noId(st, 'auto-fill affordability state');
+    console.log('ok: auto-fill — respects affordability (a captain who cannot afford a player is skipped)');
+    A.close(); B.close();
   } finally { S.stop(); }
 }
 
@@ -710,18 +651,18 @@ async function sectionSeed() {
     const cookie = login.cookie.split(';')[0];
     const list = (await adminApi(S.port, 'GET', '/api/admin/players', undefined, cookie)).body.players;
     const roster = require(path.join(ROOT, 'players.js'));
-    const roles = ['BAT', 'WK', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
-    assert(list.length === roster.length && list.length >= 40, 'shipped roster served in full: ' + list.length + ' of ' + roster.length);
+    const roles = ['BAT', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
+    assert(list.length === roster.length && list.length >= 24, 'shipped roster served in full: ' + list.length + ' of ' + roster.length);
     const names = list.map(p => String(p.name).toLowerCase().trim());
     assert(new Set(names).size === names.length, 'no duplicate names in the shipped roster: ' + list.length + ' names, ' + new Set(names).size + ' unique');
     assert(list.every(p => roles.includes(p.role)), 'every shipped role is one of ' + roles.join('/') + ': ' + [...new Set(list.map(p => p.role))].join(','));
     assert(list.every(p => Number.isInteger(p.base) && p.base >= 100), 'every shipped base price is a whole number >= 100');
     const wk = list.filter(p => p.role === 'WK-BAT');
-    assert(wk.length === 6, 'six WK-BAT keepers in the shipped roster: ' + wk.length + ' (' + wk.map(p => p.name).join(', ') + ')');
+    assert(wk.length === roster.filter(p => p.role === 'WK-BAT').length && wk.length >= 1, 'WK-BAT keepers match the source: ' + wk.length + ' (' + wk.map(p => p.name).join(', ') + ')');
     const foreign = list.filter(p => p.foreign).length;
-    assert(foreign < list.length && foreign <= 16, 'shipped roster can fill two 8-foreign limit squads: ' + foreign + ' foreign of ' + list.length);
+    assert(foreign < list.length && foreign >= 0, 'shipped roster lists local + overseas players (overseas are shared between the two squads): ' + foreign + ' overseas of ' + list.length);
     const byRole = roles.map(r => r + ':' + list.filter(p => p.role === r).length).join(' ');
-    console.log('ok: shipped roster — ' + list.length + ' players (' + byRole + '), names unique, 6 WK-BAT, base prices valid');
+    console.log('ok: shipped roster — ' + list.length + ' players (' + byRole + '), names unique, ' + wk.length + ' WK-BAT, base prices valid');
   } finally { S.stop(); }
 }
 
@@ -733,7 +674,7 @@ async function sectionStatic() {
   assert(err && err.status === 400 && err.error.includes('WK-BAT'), 'role validation error names WK-BAT: ' + JSON.stringify(err));
   // service worker: network-first for same-origin GETs, versioned cache, live/admin bypassed
   const sw = fs.readFileSync(path.join(ROOT, 'public', 'sw.js'), 'utf8');
-  assert(/vpl-shell-v\d+/.test(sw), 'cache version bumped in sw.js');
+  assert(/vpl-shell-v\d+/.test(sw), 'VPL cache version in sw.js');
   assert(sw.includes("addEventListener('fetch'") && /fetch\(req\)[\s\S]*?\.catch\(\(\) => caches\.match/.test(sw), 'fetch handler tries network first and only falls back to cache on failure');
   assert(sw.includes("'/socket.io/'") && sw.includes("'/api/'") && sw.includes("'/admin'"), 'live socket, api and admin bypass the cache');
   assert(!/caches\.match\([^)]*\)\.then\([^)]*\)\s*;?\s*\/\/\s*cache-first/.test(sw) && sw.indexOf('fetch(req)') < sw.lastIndexOf('caches.match'), 'network is consulted before cache');

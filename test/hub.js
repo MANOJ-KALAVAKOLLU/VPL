@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const { io } = require('socket.io-client');
 const ROOT = path.join(__dirname, '..');
+const ROSTER = require(path.join(ROOT, 'players.js'));
 const CHROME = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => fs.existsSync(p));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
@@ -14,6 +15,8 @@ const PORT = 6200 + Math.floor(Math.random() * 80);
 let cdp = 9400 + Math.floor(Math.random() * 100);
 
 async function startServer(env = {}) {
+  // Always seed from players.js: a recycled PID could otherwise reuse a stale players.json from another run.
+  try { fs.unlinkSync(env.VPL_PLAYERS_FILE || path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json')); } catch (e) {}
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT,
     env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '900', VPL_BID_MS: '900', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), ...env }, stdio: 'ignore' });
   for (let i = 0; i < 200; i++) { await sleep(50); try { const r = await fetch(`http://localhost:${PORT}/api/admin/me`); if (r.status === 401) return { srv, stop() { try { srv.kill(); } catch (e) {} } }; } catch (e) {} }
@@ -79,7 +82,7 @@ const HUB = `(() => {
     await A.evaluate("$('infoBtn').click(); true");
     await A.until("!$('hub').hidden", 4000, 'hub opens in the lobby');
     const lobby = await A.evaluate(HUB);
-    assert(lobby.n === 40, 'All tab lists all 40 roster players in the lobby: ' + lobby.n);
+    assert(lobby.n === ROSTER.length, 'All tab lists all ' + ROSTER.length + ' roster players in the lobby: ' + lobby.n);
     assert(lobby.rows.every(r => r.owner === 'Upcoming') && lobby.rows.every(r => /\d/.test(r.meta)), 'lobby rows show base price + Upcoming owner: ' + JSON.stringify(lobby.rows[0]));
     // two-line rows: full name on top, role + price + status below
     const rowGeo = await A.evaluate("(() => { const r = document.querySelector('#hubBody .pRow'); const n = r.querySelector('.pName'), m = r.querySelector('.pMeta'), o = r.querySelector('.pOwner'), role = r.querySelector('.pRole'), txt = r.querySelector('.pMetaText'); const R = e => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; }; return { name: R(n), meta: R(m), owner: R(o), row: R(r), nameText: n.textContent, roleText: role.textContent, metaText: txt.textContent, nameClipped: n.scrollWidth > n.clientWidth + 1 }; })()");
@@ -92,17 +95,20 @@ const HUB = `(() => {
     await A.evaluate("document.querySelector('.hubTab[data-hub=\"upcoming\"]').click(); true");
     const up = await A.evaluate(HUB);
     const names = up.rows.map(r => r.name);
-    assert(names.length === 40 && names.join('|') === [...names].sort((a, b) => a.localeCompare(b)).join('|'), 'Upcoming is listed alphabetically (the auction order stays secret): ' + names.slice(0, 5).join(', '));
+    assert(names.length === ROSTER.length && names.join('|') === [...names].sort((a, b) => a.localeCompare(b)).join('|'), 'Upcoming is listed alphabetically (the auction order stays secret): ' + names.slice(0, 5).join(', '));
     assert(up.rows.every(r => r.owner === 'Upcoming'), 'nothing is sold/unsold before the auction');
     // search + role filter
-    await A.evaluate("$('hubSearch').value = 'kohli'; $('hubSearch').dispatchEvent(new Event('input', { bubbles: true })); true");
+    const first = n => String(n).split(' ')[0];
+    const probe = ROSTER.map(p => p.name).find(n => ROSTER.filter(x => first(x.name) === first(n)).length === 1);
+    await A.evaluate(`$('hubSearch').value = ${JSON.stringify(first(probe))}; $('hubSearch').dispatchEvent(new Event('input', { bubbles: true })); true`);
     await sleep(120);
     const search = await A.evaluate(HUB);
-    assert(search.n === 1 && /KOHLI/i.test(search.rows[0].name), 'search narrows the list: ' + JSON.stringify(search.rows));
+    assert(search.n === 1 && search.rows[0].name === probe, 'search narrows the list: ' + JSON.stringify(search.rows));
     await A.evaluate("$('hubSearch').value = ''; $('hubSearch').dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.roleChip[data-role=\"WK-BAT\"]').click(); true");
     await sleep(120);
     const filt = await A.evaluate(HUB);
-    assert(filt.n === 6 && filt.rows.every(r => r.role === 'WK · BAT'), 'role filter shows the 6 WK-BAT keepers with a "WK · BAT" chip: ' + JSON.stringify({ n: filt.n, roles: [...new Set(filt.rows.map(r => r.role))] }));
+    const wkbat = ROSTER.filter(p => p.role === 'WK-BAT').length;
+    assert(filt.n === wkbat && filt.rows.every(r => r.role === 'WK · BAT'), 'role filter shows the ' + wkbat + ' WK-BAT keepers with a "WK · BAT" chip: ' + JSON.stringify({ n: filt.n, roles: [...new Set(filt.rows.map(r => r.role))] }));
     await A.evaluate("document.querySelector('.roleChip[data-role=\"\"]').click(); true");
     // no page scroll + 48px targets at 320x568
     await A.setViewport(320, 607);
@@ -118,6 +124,8 @@ const HUB = `(() => {
     await A.evaluate("$('infoBtn').click(); true");            // still openable from the lobby
     await A.until("!$('hub').hidden", 3000, 'hub reopens');
     await A.evaluate("$('hubClose').click(); true");
+    await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 4000, 'queue offer');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 4000, 'identity');
     await A.evaluate("$('idForm').requestSubmit(); true");
@@ -143,7 +151,7 @@ const HUB = `(() => {
     await A.evaluate("document.querySelector('.hubTab[data-hub=\"upcoming\"]').click(); true");
     await sleep(150);
     const live = await A.evaluate(HUB);
-    assert(live.rows.length + sold.rows.length + st.hasQueue <= 40, 'sold + upcoming never exceed the roster');
+    assert(live.rows.length + sold.rows.length + st.hasQueue <= ROSTER.length, 'sold + upcoming never exceed the roster');
     assert(live.rows.every(r => r.owner === 'Upcoming') && !live.rows.some(r => r.name === st.cur), 'upcoming excludes sold, unsold and the current lot (' + st.cur + ')');
 
     // ---- dashboard (both teams) + my squad
@@ -154,7 +162,7 @@ const HUB = `(() => {
     const t0 = dash.dash[0].text, t1 = dash.dash[1].text;
     assert(/Max ₹/.test(t0) && /Squad \d+\/15/.test(t0) && dash.dash[0].bars >= 1 && /Spent/.test(t0) && /left/i.test(t0), 'team card shows purse bar, max bid, squad and spend: ' + t0.slice(0, 120));
     assert(/Need/.test(t0) && dash.dash[0].roles.length >= 4, 'team card lists role counts and missing roles: ' + JSON.stringify(dash.dash[0].roles.slice(0, 8)));
-    assert(dash.progress.length >= 1 && /\/40/.test(dash.progress[0]), 'dashboard reports auction progress: ' + JSON.stringify(dash.progress));
+    assert(dash.progress.length >= 1 && new RegExp('/' + ROSTER.length).test(dash.progress[0]), 'dashboard reports auction progress: ' + JSON.stringify(dash.progress));
     const stacked = await A.evaluate("(() => { const c = [...document.querySelectorAll('#hubBody .dashCard')]; const r = c.map(x => { const b = x.getBoundingClientRect(); return { t: Math.round(b.top), l: Math.round(b.left), w: Math.round(b.width), h: Math.round(b.height) }; }); const clipped = [...document.querySelectorAll('#hubBody .dashRow span')].filter(s => s.scrollWidth > s.clientWidth + 1).map(s => s.textContent.slice(0, 26)); return { r, clipped, hubW: Math.round($('hubBody').getBoundingClientRect().width) }; })()");
     assert(stacked.r.length === 2 && stacked.r[0].t !== stacked.r[1].t && stacked.r[0].l === stacked.r[1].l && Math.abs(stacked.r[0].w - stacked.r[1].w) <= 1, 'both team cards are stacked one per row: ' + JSON.stringify(stacked.r));
     assert(stacked.clipped.length === 0, 'no dashboard value is cut off: ' + JSON.stringify(stacked.clipped));
@@ -184,6 +192,6 @@ const HUB = `(() => {
     assert(alertText.toast.includes('Your pick is up') && alertText.toast.includes(starTarget.name), 'a starred player that comes up raises the alert: ' + JSON.stringify(alertText));
 
     assert(A.errors.length === 0, 'no console errors: ' + A.errors.join(' | '));
-    console.log('ok: player hub — All/Upcoming/Sold/Unsold with search + role filter in the lobby and live, 40 players, secret order, two-team dashboard with purse bar/max/roles/missing roles/progress, my squad by role, wishlist star + alert, 48px targets at 320x568');
+    console.log('ok: player hub — All/Upcoming/Sold/Unsold with search + role filter in the lobby and live, ' + ROSTER.length + ' players, secret order, two-team dashboard with purse bar/max/roles/missing roles/progress, my squad by role, wishlist star + alert, 48px targets at 320x568');
   } finally { await A.close(); try { B.s.close(); } catch (e) {} S.stop(); }
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });

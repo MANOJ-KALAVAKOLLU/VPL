@@ -7,6 +7,7 @@ const PORT = 4401 + Math.floor(Math.random() * 300);
 const base = `http://localhost:${PORT}`;
 // File mode store: a per-run players.json, removed first so the run always starts from the players.js seed.
 const DATA_FILE = path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json');
+const ROSTER = require(path.join(__dirname, '..', 'players.js'));
 try { fs.unlinkSync(DATA_FILE); } catch (e) {}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
@@ -39,33 +40,33 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
     assert((await req('GET', '/api/admin/me', undefined, cookie)).status === 200, 'cookie accepted');
 
     let list = (await req('GET', '/api/admin/players', undefined, cookie)).data.players;
-    assert(list.length === 40, '40 seeded players');
+    assert(list.length === ROSTER.length, ROSTER.length + ' seeded players');
     assert(list.every(p => !('id' in p)), 'admin list has no internal ids');
 
     assert((await req('POST', '/api/admin/players', { name: 'Bad', role: 'XX', base: 200 }, cookie)).status === 400, 'bad role rejected');
     assert((await req('POST', '/api/admin/players', { name: 'Bad', role: 'BAT', base: 50 }, cookie)).status === 400, 'base below 100 rejected');
     assert((await req('POST', '/api/admin/players', { name: 'Bad', role: 'BAT', base: 200.5 }, cookie)).status === 400, 'fractional base rejected');
     assert((await req('POST', '/api/admin/players', { name: '', role: 'BAT', base: 200 }, cookie)).status === 400, 'empty name rejected');
-    assert((await req('POST', '/api/admin/players', { name: 'virat kohli', role: 'BAT', base: 500 }, cookie)).status === 409, 'duplicate name rejected (case-insensitive)');
+    assert((await req('POST', '/api/admin/players', { name: ROSTER[0].name.toLowerCase(), role: 'BAT', base: 500 }, cookie)).status === 409, 'duplicate name rejected (case-insensitive)');
 
     let r = await req('POST', '/api/admin/players', { name: 'Admin Star', role: 'AR', base: 350, foreign: true }, cookie);
     assert(r.status === 200, 'add player ok');
     r = await req('POST', '/api/admin/players', { name: 'Admin Local', role: 'BAT', base: 150 }, cookie);
     assert(r.status === 200, 'add second player ok');
     list = (await req('GET', '/api/admin/players', undefined, cookie)).data.players;
-    assert(list.length === 42 && list.some(p => p.name === 'Admin Star' && p.foreign === 1 && p.base === 350), 'added player visible');
+    assert(list.length === ROSTER.length + 2 && list.some(p => p.name === 'Admin Star' && p.foreign === 1 && p.base === 350), 'added player visible');
 
     r = await req('PUT', '/api/admin/players', { original: 'Admin Star', name: 'Admin Star 2', role: 'SPIN', base: 425, foreign: 0 }, cookie);
     assert(r.status === 200, 'edit player ok');
     list = (await req('GET', '/api/admin/players', undefined, cookie)).data.players;
     assert(!list.some(p => p.name === 'Admin Star') && list.some(p => p.name === 'Admin Star 2' && p.role === 'SPIN' && p.base === 425 && p.foreign === 0), 'edit applied');
     assert((await req('PUT', '/api/admin/players', { original: 'Missing', name: 'X', role: 'BAT', base: 200 }, cookie)).status === 404, 'edit missing player 404');
-    assert((await req('PUT', '/api/admin/players', { original: 'Admin Local', name: 'virat kohli', role: 'BAT', base: 200 }, cookie)).status === 409, 'rename to duplicate rejected');
+    assert((await req('PUT', '/api/admin/players', { original: 'Admin Local', name: ROSTER[0].name, role: 'BAT', base: 200 }, cookie)).status === 409, 'rename to duplicate rejected');
 
     r = await req('DELETE', '/api/admin/players?name=' + encodeURIComponent('Admin Local'), undefined, cookie);
     assert(r.status === 200, 'remove player ok');
     list = (await req('GET', '/api/admin/players', undefined, cookie)).data.players;
-    assert(list.length === 41 && !list.some(p => p.name === 'Admin Local'), 'removed player gone');
+    assert(list.length === ROSTER.length + 1 && !list.some(p => p.name === 'Admin Local'), 'removed player gone');
     assert((await req('DELETE', '/api/admin/players?name=' + encodeURIComponent('Admin Local'), undefined, cookie)).status === 404, 'removing again 404');
     console.log('ok: admin auth + add/edit/remove validation');
 

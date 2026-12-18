@@ -85,6 +85,8 @@ async function launch(label, w, h) {
     await A.evaluate("localStorage.nick='Cap A'; $('nick').value='Cap A'; $('joinBtn').click(); true");
     await A.until("$('lobbyActions') && $('lobbyActions').querySelector('button')", 8000, 'lobby');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 4000, 'queue offer');
+    await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 4000, 'identity');
     await A.evaluate("$('idForm').requestSubmit(); true");
     await A.until("S.teams.length === 1", 5000, 'A captain');

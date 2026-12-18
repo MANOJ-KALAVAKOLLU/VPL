@@ -8,6 +8,9 @@ const base = `http://localhost:${PORT}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 const DB = process.env.DATABASE_URL;
+const ROSTER = require(path.join(__dirname, '..', 'players.js'));
+const VICTIM = ROSTER[0].name;   // a seeded player we remove to prove deletes are not re-seeded
+const MX = 15, MN = 12;   // fixed squad limits
 
 let srv = null;
 async function start() {
@@ -61,21 +64,21 @@ class SC {
   await start();
   let cookie = await login();
   let list = (await req('GET', '/api/admin/players', undefined, cookie)).data.players;
-  assert(list.length === 40, 'seeded 40 players into DB, got ' + list.length);
-  assert((await req('POST', '/api/admin/players', { name: 'DB Test Player', role: 'WK', base: 300, foreign: true }, cookie)).status === 200, 'db add');
+  assert(list.length === ROSTER.length, 'seeded ' + ROSTER.length + ' players into DB, got ' + list.length);
+  assert((await req('POST', '/api/admin/players', { name: 'DB Test Player', role: 'WK-BAT', base: 300, foreign: true }, cookie)).status === 200, 'db add');
   assert((await req('PUT', '/api/admin/players', { original: 'DB Test Player', name: 'DB Test Player 2', role: 'AR', base: 350, foreign: true,
     nickname: 'DB Nick', experience: '3 years', performance: '100 runs last season', skills: 'Batting, off-spin' }, cookie)).status === 200, 'db edit');
-  assert((await req('DELETE', '/api/admin/players?name=' + encodeURIComponent('Virat Kohli'), undefined, cookie)).status === 200, 'db remove');
+  assert((await req('DELETE', '/api/admin/players?name=' + encodeURIComponent(VICTIM), undefined, cookie)).status === 200, 'db remove');
   list = (await req('GET', '/api/admin/players', undefined, cookie)).data.players;
-  assert(list.length === 40 && list.some(p => p.name === 'DB Test Player 2' && p.base === 350 && p.role === 'AR') && !list.some(p => p.name === 'Virat Kohli'), 'db mutation in memory');
+  assert(list.length === ROSTER.length && list.some(p => p.name === 'DB Test Player 2' && p.base === 350 && p.role === 'AR') && !list.some(p => p.name === VICTIM), 'db mutation in memory');
   console.log('ok: seeded + admin add/edit/remove persisted to Postgres');
 
   // restart: mutations must survive (and no re-seed because app_meta remembers)
   await stop(); await start();
   cookie = await login();
   list = (await req('GET', '/api/admin/players', undefined, cookie)).data.players;
-  assert(list.length === 40 && list.some(p => p.name === 'DB Test Player 2') && !list.some(p => p.name === 'Virat Kohli') && !list.some(p => p.name === 'DB Test Player'), 'mutations survived restart');
-  assert(list.filter(p => p.name === 'Virat Kohli').length === 0, 'deleted player not re-seeded');
+  assert(list.length === ROSTER.length && list.some(p => p.name === 'DB Test Player 2') && !list.some(p => p.name === VICTIM) && !list.some(p => p.name === 'DB Test Player'), 'mutations survived restart');
+  assert(list.filter(p => p.name === VICTIM).length === 0, 'deleted player not re-seeded');
   const dp = list.find(p => p.name === 'DB Test Player 2');
   assert(dp.nickname === 'DB Nick' && dp.experience === '3 years' && dp.performance === '100 runs last season' && dp.skills === 'Batting, off-spin', 'player card details survived restart');
   console.log('ok: players reloaded from Postgres after restart');
@@ -100,15 +103,15 @@ class SC {
   try { finalState = await c1.waitFor(s => s.phase === 'done', 90000, 'done'); } finally { clearInterval(timer); }
   const roster = new Set(finalState.unsold.map(p => p.name));
   for (const t of finalState.teams) {
-    assert(t.squad.length >= 12 && t.squad.length <= 15, 'squad size');
-    for (const p of t.squad) { assert(p.name !== 'Virat Kohli', 'removed player not in auction'); roster.add(p.name); }
+    assert(t.squad.length >= MN && t.squad.length <= MX, 'squad size within the roster-derived limits');
+    for (const p of t.squad) { assert(p.name !== VICTIM, 'removed player not in auction'); roster.add(p.name); }
   }
   assert(roster.has('DB Test Player 2'), 'added DB player was in the auction pool');
   console.log('ok: auction completed with DB-backed player list: ' + finalState.teams.map(t => `${t.name} ${t.squad.length}`).join(', '));
 
   let auctions = (await req('GET', '/api/admin/auctions', undefined, cookie)).data.auctions;
   assert(auctions.length === 1, 'one auction saved, got ' + auctions.length);
-  assert(auctions[0].teams.length === 2 && auctions[0].teams.every(t => t.squad.length >= 12), 'saved auction summary has both squads');
+  assert(auctions[0].teams.length === 2 && auctions[0].teams.every(t => t.squad.length >= MN), 'saved auction summary has both squads');
   assert(!JSON.stringify(auctions[0]).includes('"id"'), 'saved summary carries no internal ids');
   console.log('ok: finished auction saved to Postgres');
 

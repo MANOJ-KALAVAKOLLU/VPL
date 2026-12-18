@@ -2,6 +2,7 @@
 // Usage: node test/sim.js
 const { spawn } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 const { io } = require('socket.io-client');
 
 const PORT = 4101 + Math.floor(Math.random() * 300);
@@ -31,9 +32,11 @@ class Client {
 }
 
 function startServer(env = {}) {
+  // Always seed from players.js: a recycled PID could otherwise reuse a stale players.json from another run.
+  try { fs.unlinkSync(env.VPL_PLAYERS_FILE || path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json')); } catch (e) {}
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '', VPL_NEW_MS: '400', VPL_BID_MS: '300', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '600', VPL_CANCEL_MS: '800', ...env },
+    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '', VPL_NEW_MS: '400', VPL_BID_MS: '300', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '600', VPL_AWAY_MS: '400', VPL_BOTH_AWAY_MS: '800', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   p.stdout.on('data', d => process.stdout.write('[srv] ' + d));
@@ -41,6 +44,9 @@ function startServer(env = {}) {
   return p;
 }
 
+// Overseas cap per team is derived by the server from the roster: ceil(overseas / 2).
+const SEED = require(path.join(__dirname, '..', 'players.js'));
+const FMAX = Math.ceil(SEED.filter(p => p.foreign).length / 2);
 const inc = p => p <= 200 ? 10 : p <= 500 ? 25 : p <= 1000 ? 50 : p <= 2000 ? 100 : p <= 5000 ? 200 : 500;
 const sleepMs = ms => new Promise(r => setTimeout(r, ms));
 
@@ -68,8 +74,9 @@ const sleepMs = ms => new Promise(r => setTimeout(r, ms));
   assert(st.teams.length === 2, 'two teams');
   assert(c2.seat === 1, 'c2 seat 1');
   assert(st.cur.name && st.price === st.cur.base && st.lead === null, 'opens at base with no bids');
-  // Max bid = purse - (slots still needed to reach 12, minus 1) x 100 = 10,000 - 11 x 100 = 8,900
-  assert(st.teams[0].max === 8900 && st.teams[1].max === 8900, 'opening max bid is 8,900: ' + st.teams.map(t => t.max));
+  // Max bid = purse - (slots still needed to reach the roster-derived min, minus 1) x 100
+  const startMax = 10000 - Math.max(0, st.minSquad - 1) * 100;
+  assert(st.teams[0].max === startMax && st.teams[1].max === startMax, 'opening max bid keeps ₹100 per needed slot (' + startMax + '): ' + st.teams.map(t => t.max));
   assert(!JSON.stringify(st).includes('"id"'), 'no internal ids in state');
 
   // --- lobby disconnect of captain 1 must resync captain 2's seat
@@ -96,48 +103,40 @@ const sleepMs = ms => new Promise(r => setTimeout(r, ms));
   await c1.waitFor(s => s.lead === 0, 2000, 'c1 outbids');
   console.log('ok: bidding rules');
 
-  // --- pause: 2 per captain, bids ignored, auto-resume after pause window
+  // --- pause: unlimited, bids ignored, auto-ends after the pause window
   c1.s.emit('pause');
   await c2.waitFor(s => s.paused === 'Cap One' && s.pauseLeft !== null, 2000, 'paused by c1');
-  assert(c1.state.teams[0].pauses === 1, 'pause counted');
   const before = c2.state;
   c2.s.emit('bid', 999999);
   await sleep(60);
   assert(c2.state.price === before.price && c2.state.lead === before.lead, 'no bids while paused');
-  // while paused the clock should not sell the player
-  await sleep(250);
-  assert(c2.state.paused === 'Cap One', 'still paused before 400ms');
-  await c2.waitFor(s => !s.paused, 2000, 'auto resume after pause window');
-  console.log('ok: captain pause + auto resume');
+  await sleep(200);
+  assert(c2.state.paused === 'Cap One', 'still paused before the window ends');
+  await c2.waitFor(s => !s.paused, 2000, 'pause auto-ends');
+  console.log('ok: captain pause + auto end');
 
-  // --- a pause expiring must not resume while the other captain is offline (and names who is missing)
+  // --- either captain can resume, and a pause lifts once the pauser has been away past the grace window
   c2.s.emit('pause');
   await c1.waitFor(s => s.paused === 'Cap Two', 2000, 'paused by c2');
-  c1.close();
-  await c2.waitFor(s => s.paused === 'Cap Two' && s.pausedFor === 'Cap One', 2000, 'pause holds and names the offline captain');
-  await sleep(750);
-  assert(c2.state.paused === 'Cap Two' && c2.state.pausedFor === 'Cap One' && c2.state.canResume === false, 'stays paused while captain offline');
-  c1 = new Client('Cap One', 'tok-cap-1');
-  await c1.connect(); c1.join();
-  await c1.waitFor(s => s.paused === 'Cap Two' && !s.pausedFor && s.canResume === true, 2000, 'c1 reconnected: pause held, resume unlocked');
-  c2.s.emit('resume');
-  await c2.waitFor(s => !s.paused, 2000, 'resumed after captain returns');
-  console.log('ok: pause does not resume while a captain is offline');
-
-  // --- auto-pause on disconnect + cancel only after 5 min (800ms in test) + reconnect
+  c1.s.emit('resume');
+  await c2.waitFor(s => !s.paused, 2000, 'the other captain resumes');
+  c2.s.emit('pause');
+  await c1.waitFor(s => s.paused === 'Cap Two', 2000, 'paused by c2 again');
   c2.close();
-  await c1.waitFor(s => s.paused === 'Cap Two' && s.canResume === false, 2000, 'auto-pause on disconnect, named after the team, resume locked while freshly gone');
-  assert(c1.state.teams[0].opponent.online === false, 'opponent offline visible');
-  c1.s.emit('cancel');
-  await sleep(120);
-  assert(c1.state.phase === 'live', 'cancel rejected before 5 min');
-  await sleep(850);
-  c1.s.emit('cancel');
-  await c1.waitFor(s => s.phase === 'lobby' && s.teams.length === 0, 2000, 'reset after cancel');
-  assert(c1.seat === -1, 'seats cleared after reset');
-  console.log('ok: disconnect auto-pause + cancel after 5 min');
+  await c1.waitFor(s => !s.paused, 3000, 'pause lifts once the pauser is away');
+  console.log('ok: either captain pauses/resumes; a pause lifts when the pauser goes away');
 
-  // --- full auction with two bot captains
+  // --- presence never pauses; when both captains are away the auction saves a partial result and
+  // anyone (here: the spectator) may start a fresh auction.
+  c1.close();
+  await sp.waitFor(s => s.phase === 'done', 4000, 'both away -> partial results');
+  assert(sp.state.result && sp.state.result.partial === true, 'partial snapshot saved');
+  sp.s.emit('newLobby');
+  await sp.waitFor(s => s.phase === 'lobby', 3000, 'anyone can start a new auction');
+  console.log('ok: presence never pauses; both-away saves a partial and allows a new auction');
+
+  // --- full auction with two bot captains (short squads auto-fill at the end)
+  c1 = new Client('Cap One', 'tok-cap-1'); await c1.connect(); c1.join();
   const c2b = new Client('Cap Two', 'tok-cap-2');
   await c2b.connect(); c2b.join();
   await c2b.waitFor(s => s.phase === 'lobby', 2000, 'c2 back in lobby');
@@ -153,10 +152,6 @@ const sleepMs = ms => new Promise(r => setTimeout(r, ms));
     // Bot keeps a realistic buffer (₹400 per remaining slot) so it can still reach 12 players.
     const keep = Math.max(0, 12 - (me.squad.length + 1)) * 400;
     if (s.phase === 'live' && !s.paused && s.cur && me.can && s.lead !== c.seat && s.next <= me.budget - keep) c.s.emit('bid', s.next);
-    if (s.phase === 'pick' && s.unsold) {
-      const cand = s.unsold.find(x => (me.pickable || []).includes(x.name) && me.squad.length < 12);
-      if (cand) c.s.emit('pick', cand.name);
-    }
   };
   const timer = setInterval(() => bots.forEach((c, i) => drive(i)), 15);
   bots.forEach((c, i) => c.s.on('state', () => drive(i)));
@@ -169,9 +164,9 @@ const sleepMs = ms => new Promise(r => setTimeout(r, ms));
   for (const t of finalState.teams) {
     const spent = t.squad.reduce((a, p) => a + p.price, 0);
     totalSpent += spent;
-    assert(t.squad.length >= 12 && t.squad.length <= 15, `${t.name} squad ${t.squad.length} within 12-15`);
+    assert(t.squad.length >= finalState.minSquad && t.squad.length <= finalState.maxSquad, `${t.name} squad ${t.squad.length} within the roster-derived ${finalState.minSquad}-${finalState.maxSquad}`);
     assert(t.budget === 10000 - spent && t.budget >= 0, `${t.name} budget consistent`);
-    assert(t.squad.filter(p => p.foreign).length <= 8, `${t.name} foreign <= 8`);
+    assert(t.squad.filter(p => p.foreign).length <= FMAX, `${t.name} foreign <= ${FMAX} (roster-derived cap)`);
     for (const p of t.squad) {
       assert(!names.has(p.name), 'player sold once: ' + p.name);
       names.add(p.name);
@@ -182,7 +177,8 @@ const sleepMs = ms => new Promise(r => setTimeout(r, ms));
   console.log('done phase; total sold', names.size, 'total spent', totalSpent);
 
   // SOLD animation feed: one event per sold player, no internal ids, prices match the final state
-  assert(soldEvents.length === names.size, `sold events (${soldEvents.length}) match sold players (${names.size})`);
+  const auctionSales = (finalState.soldLog || []).filter(x => !x.auto).length;
+  assert(soldEvents.length === auctionSales, `sold events (${soldEvents.length}) match auction sales (${auctionSales})`);
   for (const ev of soldEvents) {
     assert(ev && typeof ev.name === 'string' && typeof ev.team === 'string' && Number.isInteger(ev.price), 'sold event payload');
     assert(!('id' in ev), 'sold event has no id');

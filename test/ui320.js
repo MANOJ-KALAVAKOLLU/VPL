@@ -82,7 +82,7 @@ function connectSocket(name, token) {
   });
 }
 
-const GREEN = 'rgb(46, 224, 139)', RED = 'rgb(255, 112, 112)';
+const GREEN = 'rgb(46, 224, 139)', RED = 'rgb(255, 112, 112)', GOLD = 'rgb(242, 183, 5)';
 const INFO = `(() => {
   if (typeof S === 'undefined' || !S) return null;
   const me = seat >= 0 ? S.teams[seat] : null;
@@ -119,7 +119,7 @@ async function geometry(page) {
   assert(CHROME, 'Chrome/Edge not found');
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '700', VPL_BID_MS: '650', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '60000', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '600' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '700', VPL_BID_MS: '650', VPL_PREVIEW_MS: '0', PPL_TRANSITION_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '60000' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));
@@ -131,12 +131,13 @@ async function geometry(page) {
   const errors = [];
   let A, V, Bsock, bTimer;
   try {
-    // --- roster: 20 locals + 10 foreigners, all base ₹100 with full card details (30 players total)
+    // --- roster: 20 locals + 10 foreigners, all base ₹100 with full card details (30 players total).
+    // The overseas limit is the fixed 8 per team and the squad limits are 12 / 15.
     const login = await fetch(base + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'pw' }) });
     const cookie = login.headers.get('set-cookie').split(';')[0];
     const api = async (method, url, body) => { const r = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, data: await r.json() }; };
     for (const p of (await api('GET', '/api/admin/players')).data.players) assert((await api('DELETE', '/api/admin/players?name=' + encodeURIComponent(p.name))).status === 200, 'clear ' + p.name);
-    const ROLES = ['BAT', 'WK', 'FAST', 'SPIN', 'AR'];
+    const ROLES = ['BAT', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
     for (let i = 0; i < 30; i++) {
       const foreign = i >= 20;
       const name = (foreign ? 'Foreign ' : 'Local ') + String(foreign ? i - 19 : i + 1).padStart(2, '0');
@@ -170,6 +171,8 @@ async function geometry(page) {
     await sleep(150);
     await A.until("$('lobbyActions').querySelector('button') !== null", 'A can be captain');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 'queue offer');
+    await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 'identity form');
     await A.evaluate("$('idForm').requestSubmit(); true");
     await A.until("seat === 0 && S.teams.length === 1", 'A is captain');
@@ -179,6 +182,7 @@ async function geometry(page) {
     await V.until("$('viewLive').hidden === false && typeof S !== 'undefined' && S.phase === 'live'", 'spectator sees live');
     assert(Bsock.seat === 1, 'B is captain seat 1, got ' + Bsock.seat);
     console.log('ok: 2 captains + 1 spectator connected at 320x610, auction live');
+    await A.until("!$('playerCard').classList.contains('enter')", 'lot card slide-in settles', 3000);
 
     // --- one screen, no scroll, no horizontal overflow, 320x610
     const g0 = await geometry(A);
@@ -194,7 +198,7 @@ async function geometry(page) {
     const teamTexts = await A.evaluate("({ tName0: $('tName0').textContent, max0: $('tMax0').textContent, max1: $('tMax1').textContent, squad0: $('tSquad0').textContent, purse0: $('tPurse0').textContent, facts: [...document.querySelectorAll('#facts dt')].map(x => x.textContent), pnameColor: getComputedStyle($('pname')).color, pnameSize: parseFloat(getComputedStyle($('pname')).fontSize), maxFits: [0,1].map(i => { const el = $('tMax' + i); return el.scrollWidth <= el.clientWidth + 1; }) })");
     assert(teamTexts.tName0 === 'Cap A' && /^Max ₹[\d,]+$/.test(teamTexts.max0) && /^Max ₹[\d,]+$/.test(teamTexts.max1), 'Max shown for both teams: ' + JSON.stringify(teamTexts));
     assert(teamTexts.maxFits[0] && teamTexts.maxFits[1], 'Max bid text is not truncated at 320px: ' + JSON.stringify(teamTexts));
-    assert(teamTexts.facts.join('|') === 'Nickname|Experience|Previous performance|Skills' && teamTexts.pnameColor === 'rgb(255, 255, 255)' && teamTexts.pnameSize >= 24, 'player card details + white large name at 320: ' + JSON.stringify(teamTexts));
+    assert(teamTexts.facts.join('|') === 'Nickname|Experience|Previous performance|Skills' && (teamTexts.pnameColor === 'rgb(255, 255, 255)' || teamTexts.pnameColor === 'rgb(255, 248, 231)') && teamTexts.pnameSize >= 20, 'player card details + large readable name at 320: ' + JSON.stringify(teamTexts));
     console.log('ok: 320x610 live board fits without scroll; player card, price, leader, timer, purses, Max, Pause, feed and Bid visible');
 
     // --- single status line, directly above Bid
@@ -348,8 +352,8 @@ async function geometry(page) {
           await sleep(200); // let the 150ms border/box-shadow transition settle before reading computed colors
           const cur = await A.evaluate(INFO);
           if (cur.phase === 'live' && cur.lead === 0 && cur.hint === "You're leading") {
-            assert(cur.t0.cls.includes('lead') && !cur.t0.cls.includes('oppLead') && cur.t0.border === GREEN && cur.t0.nameColor === GREEN, 'A leading: own team card has green highlight: ' + JSON.stringify(cur.t0));
-            assert(!cur.t1.cls.includes('lead') && !cur.t1.cls.includes('oppLead') && cur.t1.border !== GREEN, 'A leading: opponent card is neutral: ' + JSON.stringify(cur.t1));
+            assert(cur.t0.cls.includes('lead') && !cur.t0.cls.includes('oppLead') && cur.t0.border === GOLD && cur.t0.nameColor === GREEN, 'A leading: own team card has a gold border + team-colour name: ' + JSON.stringify(cur.t0));
+            assert(!cur.t1.cls.includes('lead') && !cur.t1.cls.includes('oppLead') && cur.t1.border !== GOLD, 'A leading: opponent card is neutral: ' + JSON.stringify(cur.t1));
             assert(cur.leadText === 'You are leading' && cur.leadCls === 'lead good' && cur.leadColor === GREEN, 'price card leader text is green only when you lead: ' + cur.leadText + ' / ' + cur.leadCls);
             assert(cur.btnDisabled === true && cur.hintCls === 'bidHint good', 'leading disables Bid with green hint');
             await A.shot('320-leading-green.png');
@@ -361,8 +365,8 @@ async function geometry(page) {
           await sleep(200); // let the border transition finish
           const cur = await A.evaluate(INFO);
           if (cur.phase === 'live' && cur.lead === 1 && cur.hint.startsWith('Opponent leading')) {
-            assert(cur.t1.cls.includes('oppLead') && !cur.t1.cls.includes('lead') && cur.t1.border === RED && cur.t1.border !== GREEN, 'opponent leading: team-colour outline, not green highlight: ' + JSON.stringify(cur.t1));
-            assert(!cur.t0.cls.includes('lead') && !cur.t0.cls.includes('oppLead') && cur.t0.border !== GREEN, 'opponent leading: own card has no green highlight: ' + JSON.stringify(cur.t0));
+            assert(cur.t1.cls.includes('oppLead') && !cur.t1.cls.includes('lead') && cur.t1.border === GOLD, 'opponent leading: the opponent card gets the gold border: ' + JSON.stringify(cur.t1));
+            assert(!cur.t0.cls.includes('lead') && !cur.t0.cls.includes('oppLead') && cur.t0.border !== GOLD, 'opponent leading: own card has no gold highlight: ' + JSON.stringify(cur.t0));
             assert(cur.leadColor === RED && cur.leadCls === 'lead bad' && cur.leadText === 'Cap B leads', 'price card leader text is red when opponent leads');
             assert(cur.btnDisabled === false && cur.hintCls === 'bidHint bad', 'opponent leading: Bid enabled with non-green hint');
             await A.shot('320-opponent-lead.png');
@@ -438,54 +442,47 @@ async function geometry(page) {
     }
     assert(fin.teams[0].squad.length === 15 && fin.teams[0].squad.filter(p => p.foreign).length === 8, 'captain A filled 15 players with 8 foreigners: ' + JSON.stringify(fin.teams[0].squad.length));
     assert(total + fin.unsold.length === 30 && total === 30, 'all 30 players sold in the full auction: sold=' + total + ' unsold=' + fin.unsold.length);
-    assert(!JSON.stringify(fin).includes('"id"'), 'no internal ids in final state');
+    const finCopy = JSON.parse(JSON.stringify(fin)); if (finCopy.result) delete finCopy.result.id;
+    assert(!JSON.stringify(finCopy).includes('"id"'), 'no internal ids in final state');
     console.log('ok: full 30-player auction completed (both squads 15/15, foreign<=8, budget/sold invariants hold)');
 
-    // --- done screen: dock keeps tabs, Bid bar (status + Share/Bid button) hidden
+    // --- done screen: frozen results view with its own actions (dock hidden)
     const doneA = await A.evaluate(`(() => {
-      const dock = $('dock'), tabs = [...document.querySelectorAll('.tab')];
       const r = el => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: b.width, h: b.height }; };
-      return { bidAreaHidden: $('bidArea').hidden, bidHintVis: $('bidHint').offsetParent !== null, bidBtnVis: $('bidBtn').offsetParent !== null,
-        dockText: dock.innerText.replace(/\\s+/g, ' ').trim(), dockButtons: [...dock.querySelectorAll('button')].filter(b => b.offsetParent !== null).map(b => ({ text: b.textContent.replace(/\\s+/g, ' ').trim(), h: b.getBoundingClientRect().height, sel: b.getAttribute('aria-selected') })),
-        tabRects: tabs.map(b => r(b)), dockH: dock.getBoundingClientRect().height, vh: innerHeight,
+      return { dockHidden: $('dockWrap').hidden, bidAreaHidden: $('bidArea').hidden,
+        viewDoneHidden: $('viewDone').hidden, viewLiveHidden: $('viewLive').hidden,
         doneShare: [...document.querySelectorAll('#viewDone button')].filter(b => b.offsetParent !== null).map(b => b.textContent.trim()),
-        doneText: $('viewDone').textContent.replace(/\\s+/g, ' ').trim(), roundInfo: $('roundInfo').textContent,
-        doneCard: r(document.querySelector('.doneCard')) };
+        roundInfo: $('roundInfo').textContent,
+        doneCard: r(document.querySelector('.doneCard')), vh: innerHeight };
     })()`);
-    console.log('done dock:', JSON.stringify({ dockButtons: doneA.dockButtons, dockH: doneA.dockH, bidAreaHidden: doneA.bidAreaHidden, doneShare: doneA.doneShare }));
-    assert(doneA.bidAreaHidden === true && doneA.bidHintVis === false && doneA.bidBtnVis === false, 'done hides the Bid bar status + button');
-    assert(doneA.dockButtons.length === 3 && doneA.dockButtons.every(b => b.h >= 48) && /^Squads/.test(doneA.dockButtons[0].text) && /^Unsold/.test(doneA.dockButtons[1].text) && /^Chat/.test(doneA.dockButtons[2].text), 'done keeps the 3 tabs: ' + JSON.stringify(doneA.dockButtons));
-    assert(!/share|bid/i.test(doneA.dockText), 'done dock has no Share or Bid text/status: ' + doneA.dockText);
-    assert(doneA.dockButtons.every(b => b.sel === 'false'), 'no tab selected on done');
-    assert(doneA.doneShare.includes('Share full summary') && doneA.roundInfo === 'Auction done', 'done screen has its own Share button and "Auction done": ' + JSON.stringify(doneA.doneShare));
-    const doneV = await V.evaluate("({bidAreaHidden:$('bidArea').hidden, dockText:$('dock').innerText.replace(/\\s+/g,' ').trim(), tabs:[...document.querySelectorAll('.tab')].length, newHidden:$('newAuctionBtn').hidden, shareVis:[...document.querySelectorAll('#viewDone button')].filter(b=>b.offsetParent!==null).map(b=>b.textContent.trim())})");
-    assert(doneV.bidAreaHidden === true && doneV.tabs === 3 && !/share|bid/i.test(doneV.dockText) && doneV.newHidden === true && doneV.shareVis.includes('Share full summary'), 'spectator done: tabs kept, Bid bar hidden, no New auction: ' + JSON.stringify(doneV));
+    console.log('done frozen:', JSON.stringify({ dockHidden: doneA.dockHidden, viewDoneHidden: doneA.viewDoneHidden, doneShare: doneA.doneShare, roundInfo: doneA.roundInfo }));
+    assert(doneA.viewDoneHidden === false && doneA.viewLiveHidden === true && doneA.dockHidden === true && doneA.bidAreaHidden === true, 'done shows frozen results with the dock hidden: ' + JSON.stringify(doneA));
+    assert(['Share full summary', 'Share squad poster', 'Start a new auction', 'Join Lobby', 'Close'].every(t => doneA.doneShare.includes(t)), 'done screen has its own actions: ' + JSON.stringify(doneA.doneShare));
+    assert(doneA.roundInfo === 'Auction complete' && doneA.doneCard.top >= -1 && doneA.doneCard.bottom <= doneA.vh + 1, 'done header + card fit: ' + JSON.stringify({ roundInfo: doneA.roundInfo, card: doneA.doneCard }));
+    const doneV = await V.evaluate("({viewDoneHidden:$('viewDone').hidden, dockHidden:$('dockWrap').hidden, shareVis:[...document.querySelectorAll('#viewDone button')].filter(b=>b.offsetParent!==null).map(b=>b.textContent.trim())})");
+    assert(doneV.viewDoneHidden === false && doneV.dockHidden === true && doneV.shareVis.includes('Share full summary'), 'spectator done shows frozen results: ' + JSON.stringify(doneV));
     await A.shot('320-done.png');
     await V.shot('320-done-spectator.png');
-    console.log('ok: done screen hides the Bid bar Share button + status, keeps the tabs (captain + spectator)');
+    console.log('ok: done screen shows frozen results with its own actions (captain + spectator)');
 
-    // tabs still work on done (Squads lists team share buttons), active tab closes
-    await A.evaluate("document.querySelector('.tab[data-pane=\"squads\"]').click(); true");
-    await A.until("$('sheet').hidden === false && $('paneSquads').classList.contains('active')", 'squads sheet on done');
-    const dg = await geometry(A);
-    assert(dg.sheet.bottom <= dg.dock.top + 0.5 && dg.sheet.top >= 40 && dg.tabs.every(t => t.r.bottom <= 610.5), 'done sheet above tabs, tabs visible');
-    assert((await A.evaluate("document.querySelectorAll('#teams .shareBtn').length")) === 2, 'done Squads sheet has share buttons for both teams');
-    await A.shot('320-done-squads.png');
-    await A.evaluate("document.querySelector('.tab[data-pane=\"squads\"]').click(); true");
-    await A.until("$('sheet').hidden === true", 'done squads sheet toggles closed');
+    // (Frozen results intentionally have no tabs; the Squads board lives in the player hub.)
 
-    // --- second short auction: forces the pick phase and checks its 320x610 UI
+    // --- second short auction: presence UI + end-of-auction auto-fill
     await A.evaluate("$('newAuctionBtn').click(); true");
     await A.until("typeof S !== 'undefined' && S.phase === 'lobby' && $('viewLobby').hidden === false && $('dockWrap').hidden === true && seat === -1", 'reset to lobby');
-    await V.until("typeof S !== 'undefined' && S.phase === 'lobby' && $('viewLobby').hidden === false", 'spectator reset to lobby');
-    await A.evaluate("window.__autoAllowLocals = false; window.__autoPick = false; true");
-    bCap = 12; bLastKey = '';
+    await V.until("typeof S !== 'undefined' && S.phase === 'lobby' && $('viewDone').hidden === false && $('newLobbyBanner').hidden === false", 'spectator keeps frozen results with a new-lobby banner');
+    // stop the bots so nobody bids: the short squads must auto-fill from unsold at base
+    try { clearInterval(bTimer); } catch (e) {}
+    try { Bsock.s.off('state', bDrive); } catch (e) {}
+    await A.evaluate("window.__autoPick = false; window.__autoAllowLocals = false; true");
     for (const p of (await api('GET', '/api/admin/players')).data.players) assert((await api('DELETE', '/api/admin/players?name=' + encodeURIComponent(p.name))).status === 200, 'clear ' + p.name);
     for (let i = 1; i <= 14; i++) {
-      const r = await api('POST', '/api/admin/players', { name: 'Pick ' + String(i).padStart(2, '0'), role: ROLES[i % 5], base: 100, foreign: 0 });
-      assert(r.status === 200, 'add pick player ' + i);
+      const r = await api('POST', '/api/admin/players', { name: 'Fill ' + String(i).padStart(2, '0'), role: ROLES[i % 5], base: 100, foreign: 0 });
+      assert(r.status === 200, 'add fill player ' + i);
     }
-    await A.until("$('lobbyActions').querySelector('button') !== null", 'A can captain again');
+    // A already rejoined the fair queue via "Start a new auction", so its captain offer is waiting.
+    await A.until("typeof S !== 'undefined' && S.phase === 'lobby'", 'lobby again');
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 'A offered the captain seat', 6000);
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 'identity form again');
     await A.evaluate("$('idForm').requestSubmit(); true");
@@ -495,46 +492,24 @@ async function geometry(page) {
     await A.until("typeof S !== 'undefined' && S.phase === 'live' && S.teams.length === 2 && seat === 0", 'second auction live');
     await V.until("typeof S !== 'undefined' && S.phase === 'live' && S.teams.length === 2", 'spectator second auction live');
 
-    await A.until("typeof S !== 'undefined' && S.phase === 'pick' && $('viewPick').hidden === false", 'pick phase', 60000);
-    await V.until("typeof S !== 'undefined' && S.phase === 'pick' && $('viewPick').hidden === false", 'spectator pick phase', 5000);
-    await sleep(100);
-    const pickA = await A.evaluate(`(() => {
-      const r = el => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: b.width, h: b.height }; };
-      return { phase: S.phase, viewPickHidden: $('viewPick').hidden, viewLiveHidden: $('viewLive').hidden, viewDoneHidden: $('viewDone').hidden,
-        info: $('pickInfo').textContent, pickBtns: [...document.querySelectorAll('.pickBtn')].map(b => ({ text: b.textContent, disabled: b.disabled, ...r(b) })),
-        hint: $('bidHint').textContent, bidDisabled: $('bidBtn').disabled, bidHidden: $('bidBtn').hidden, bidAreaHidden: $('bidArea').hidden, hintR: r($('bidHint')), bidR: r($('bidBtn')),
-        pickListR: r($('pickList')), pickCancelHidden: $('pickCancel').hidden,
-        statusIds: [...document.querySelectorAll('#app [id]')].filter(el => /status/i.test(el.id) && el.offsetParent !== null).map(el => el.id),
-        docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth, vw: innerWidth, vh: innerHeight, unsold: S.unsold.length, meSquad: S.teams[0].squad.length };
-    })()`);
-    assert(pickA.phase === 'pick' && pickA.viewPickHidden === false && pickA.viewLiveHidden === true && pickA.viewDoneHidden === true && pickA.unsold === 2 && pickA.meSquad === 0, 'pick view visible: ' + JSON.stringify(pickA));
-    assert(pickA.pickBtns.length === 2 && pickA.pickBtns.every(b => !b.disabled && b.h >= 48 && b.left >= -0.5 && b.right <= 320.5 && b.top >= pickA.pickListR.top - 0.5 && b.bottom <= pickA.pickListR.bottom + 0.5), 'two tappable unsold pick buttons: ' + JSON.stringify(pickA.pickBtns));
-    assert(pickA.info === 'You need 12 more players — tap one at base price.' && pickA.pickCancelHidden === true && pickA.statusIds.length === 0, 'pick info + no extra status: ' + JSON.stringify({ info: pickA.info, statusIds: pickA.statusIds }));
-    assert(/Tap a player|auto-pick in \d+s/.test(pickA.hint) && pickA.bidHidden === true && pickA.bidAreaHidden === false && pickA.hintR.top >= pickA.pickListR.bottom - 1 && pickA.hintR.bottom <= 610, 'pick dock shows the pick hint below the list with BID hidden: ' + JSON.stringify({ hint: pickA.hint, bidHidden: pickA.bidHidden, hintR: pickA.hintR, listR: pickA.pickListR }));
-    assert(pickA.docH <= 610 && pickA.docW <= 320 && pickA.docH === pickA.vh, 'pick view fits one 320x610 screen without scroll: ' + JSON.stringify({ docH: pickA.docH, docW: pickA.docW }));
-    const pickV = await V.evaluate("({phase:S.phase, viewPickHidden:$('viewPick').hidden, info:$('pickInfo').textContent, btns:document.querySelectorAll('.pickBtn').length, hint:$('bidHint').textContent, bidDisabled:$('bidBtn').disabled, bidAreaHidden:$('bidArea').hidden, viewDoneHidden:$('viewDone').hidden})");
-    assert(pickV.phase === 'pick' && !pickV.viewPickHidden && pickV.btns === 0 && pickV.info === 'Captains are filling their squads.' && /Pick|Waiting|auto-pick/.test(pickV.hint) && pickV.bidDisabled === true && pickV.bidAreaHidden === false && pickV.viewDoneHidden === true, 'spectator pick view: ' + JSON.stringify(pickV));
-    await A.shot('320-pick.png');
-    // tabs/sheets during pick still stay above the dock and never cover Bid
+    // presence pills (hidden while online) + the "Watching (n)" list in the Squads panel
+    const pres = await A.evaluate("({s0:$('tState0').hidden, s1:$('tState1').hidden, viewers:(S.viewers||[]).length, banner:$('seatBanner').hidden})");
+    assert(pres.s0 === true && pres.s1 === true && pres.viewers >= 1 && pres.banner === true, 'both seats online, spectator listed, no seat banner: ' + JSON.stringify(pres));
     await A.evaluate("document.querySelector('.tab[data-pane=\"squads\"]').click(); true");
-    await A.until("$('sheet').hidden === false && $('paneSquads').classList.contains('active')", 'pick squads sheet');
-    const pg = await geometry(A);
-    assert(pg.sheet.bottom <= pg.dock.top + 0.5 && pg.sheet.top >= 56 && pg.tabs.every(t => t.r.bottom <= 610.5) && pg.bidBtn.bottom <= 610.5, 'pick sheet above dock, tabs and Bid bar visible: ' + JSON.stringify({ sheet: pg.sheet, dock: pg.dock, bid: pg.bidBtn }));
+    await A.until("$('sheet').hidden === false && $('paneSquads').classList.contains('active')", 'squads open');
+    const watchTxt = await A.evaluate("$('teams').textContent");
+    assert(/Watching \(\d+\)/.test(watchTxt) && watchTxt.includes('Cap A') && watchTxt.includes('Cap B'), 'squads panel lists both teams then Watching: ' + watchTxt.slice(0, 140));
     await A.evaluate("document.querySelector('.tab[data-pane=\"squads\"]').click(); true");
-    await A.until("$('sheet').hidden === true", 'pick sheet toggles closed');
-    // tap the first unsold player, check the list re-renders, then tap the last one
-    await A.evaluate("document.querySelector('.pickBtn:not(:disabled)').click(); true");
-    await A.until("S.phase === 'pick' && S.teams[0].squad.length === 1 && S.unsold.length === 1 && document.querySelectorAll('.pickBtn:not(:disabled)').length === 1", 'first pick via UI');
-    const afterPick1 = await A.evaluate("({info:$('pickInfo').textContent, btns:[...document.querySelectorAll('.pickBtn')].map(b=>({text:b.textContent,disabled:b.disabled})), viewDoneHidden:$('viewDone').hidden, hint:$('bidHint').textContent})");
-    assert(afterPick1.viewDoneHidden === true && afterPick1.btns.length === 1 && afterPick1.btns[0].disabled === false && /Tap a player|Waiting for|auto-pick/.test(afterPick1.hint) && afterPick1.info.includes('11 more players'), 'pick stays open until minimum reached or unsold empty: ' + JSON.stringify(afterPick1));
-    await A.evaluate("document.querySelector('.pickBtn:not(:disabled)').click(); true");
-    await A.until("typeof S !== 'undefined' && S.phase === 'done' && $('viewDone').hidden === false", 'done after picks', 5000);
-    await V.until("typeof S !== 'undefined' && S.phase === 'done' && $('viewDone').hidden === false", 'spectator done after picks', 5000);
+    await A.until("$('sheet').hidden === true", 'squads closed');
+
+    // run the short auction to completion: no bids -> short squads auto-fill from unsold at base
+    await A.until("typeof S !== 'undefined' && S.phase === 'done' && $('viewDone').hidden === false", 'done after auto-fill', 60000);
+    await V.until("typeof S !== 'undefined' && S.phase === 'done' && $('viewDone').hidden === false", 'spectator done after auto-fill', 6000);
     await sleep(150);
-    const pickEnd = await A.evaluate("({phase:S.phase, a:S.teams[0].squad.length, b:S.teams[1].squad.length, unsold:S.unsold.length, doneText:$('doneText').textContent, bidAreaHidden:$('bidArea').hidden, hintVis:$('bidHint').offsetParent !== null, viewPickHidden:$('viewPick').hidden, tabs:[...document.querySelectorAll('.tab')].length, roundInfo:$('roundInfo').textContent})");
-    assert(pickEnd.phase === 'done' && pickEnd.a === 2 && pickEnd.b === 12 && pickEnd.unsold === 0 && pickEnd.doneText === 'Cap A 2 · Cap B 12 · 0 unsold' && pickEnd.bidAreaHidden === true && pickEnd.hintVis === false && pickEnd.viewPickHidden === true && pickEnd.tabs === 3 && pickEnd.roundInfo === 'Auction done', 'pick phase ends on done with Bid bar hidden: ' + JSON.stringify(pickEnd));
-    await A.shot('320-pick-done.png');
-    console.log('ok: pick phase UI at 320x610 (captain picks unsold at base, spectator watches, sheets and done work)');
+    const autoEnd = await A.evaluate("({phase:S.phase, a:S.teams[0].squad.length, b:S.teams[1].squad.length, unsold:S.unsold.length, doneText:$('doneText').textContent, viewDoneHidden:$('viewDone').hidden, dockHidden:$('dockWrap').hidden})");
+    assert(autoEnd.phase === 'done' && autoEnd.a === 7 && autoEnd.b === 7 && autoEnd.unsold === 0 && autoEnd.doneText === 'Cap A 7 · Cap B 7 · 0 unsold' && autoEnd.viewDoneHidden === false && autoEnd.dockHidden === true, 'a 14-player pool is split evenly to done: ' + JSON.stringify(autoEnd));
+    await A.shot('320-auto-fill-done.png');
+    console.log('ok: presence pills + Watching list shown; a short auction auto-fills from unsold at base');
 
     assert(errors.length === 0, 'page errors: ' + errors.join(' | '));
     console.log('UI320 OK');

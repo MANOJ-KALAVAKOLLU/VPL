@@ -3,7 +3,10 @@
 const fs = require('fs');
 const path = require('path');
 const SEED = require('./players');
-const ROLES = ['BAT', 'WK', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
+const ROLES = ['BAT', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
+// Older data used plain WK (wicket-keeper only). The auction only knows WK-BAT now, so legacy rows are
+// migrated to WK-BAT on load and legacy clients/payloads normalize safely.
+const normRole = r => r === 'WK' ? 'WK-BAT' : r;
 // Without DATABASE_URL the roster lives in players.json (seeded from players.js on first run) so admin edits
 // survive a restart. Point VPL_PLAYERS_FILE somewhere else (tests do) to keep runs isolated.
 const DATA_FILE = process.env.VPL_PLAYERS_FILE || path.join(__dirname, 'players.json');
@@ -23,7 +26,7 @@ function normalize(input) {
   const name = text(input.name).slice(0, 40);
   if (!name) return { error: 'Name is required' };
   const role = String(input.role || '').toUpperCase();
-  if (!ROLES.includes(role)) return { error: 'Role must be BAT, WK, WK-BAT, FAST, SPIN or AR' };
+  if (!ROLES.includes(role)) return { error: 'Role must be BAT, WK-BAT, FAST, SPIN or AR' };
   const base = Number(input.base);
   if (!Number.isInteger(base) || base < 100 || base > 100000) return { error: 'Base price must be a whole number from 100 to 100000' };
   const foreign = [true, 1, '1', 'true', 'on'].includes(input.foreign) ? 1 : 0;
@@ -37,7 +40,7 @@ function normalize(input) {
 }
 
 const pub = p => ({
-  name: p.name, role: p.role, foreign: p.foreign, base: p.base,
+  name: p.name, role: normRole(p.role), foreign: p.foreign, base: p.base,
   nickname: p.nickname || '', experience: p.experience || '', performance: p.performance || '', skills: p.skills || '',
 });
 const find = name => players.find(p => key(p.name) === key(name));
@@ -59,8 +62,14 @@ function loadFile() {
   try {
     const rows = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     if (!Array.isArray(rows) || !rows.length) return false;
-    players = rows.map((p, i) => ({ id: i, ...blank(), ...p, ord: i, foreign: p.foreign ? 1 : 0 }));
+    let migrated = false;
+    players = rows.map((p, i) => {
+      const role = normRole(p.role);
+      if (role !== p.role) migrated = true;
+      return { id: i, ...blank(), ...p, role, ord: i, foreign: p.foreign ? 1 : 0 };
+    });
     nextId = players.length;
+    if (migrated) persist();
     console.log('Loaded ' + players.length + ' players from ' + path.basename(DATA_FILE));
     return true;
   } catch (e) { return false; }
@@ -108,10 +117,16 @@ async function init(url) {
     }
   });
   const r = await db.query('SELECT id, name, role, foreign_player, base, nickname, experience, performance, skills, ord FROM players ORDER BY ord, id');
-  players = r.rows.map(x => ({
-    id: Number(x.id), name: x.name, role: x.role, foreign: x.foreign_player ? 1 : 0, base: x.base,
-    nickname: x.nickname || '', experience: x.experience || '', performance: x.performance || '', skills: x.skills || '', ord: x.ord,
-  }));
+  let legacyWk = 0;
+  players = r.rows.map(x => {
+    const role = normRole(x.role);
+    if (role !== x.role) legacyWk++;
+    return {
+      id: Number(x.id), name: x.name, role, foreign: x.foreign_player ? 1 : 0, base: x.base,
+      nickname: x.nickname || '', experience: x.experience || '', performance: x.performance || '', skills: x.skills || '', ord: x.ord,
+    };
+  });
+  if (legacyWk) await db.query("UPDATE players SET role = 'WK-BAT', updated_at = now() WHERE role = 'WK'");
   nextId = players.reduce((m, p) => Math.max(m, p.id), 0) + 1;
   console.log(`Database ready: ${players.length} players loaded`);
   return true;

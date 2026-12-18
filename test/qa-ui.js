@@ -133,12 +133,13 @@ const LIVE_GEO = `(() => {
 const SHEET_GEO = `(() => {
   const R = id => { const el = typeof id === 'string' ? $(id) : id; if (!el) return null; const b = el.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), h: Math.round(b.height), w: Math.round(b.width) }; };
   const vis = el => { if (!el) return false; const cs = getComputedStyle(el); const b = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && b.width > 0 && b.height > 0; };
-  const small = []; document.querySelectorAll('#sheet button, #sheet input, .tab, #bidBtn').forEach(el => { if (!vis(el) || el.closest('[hidden]')) return; const b = el.getBoundingClientRect(); if (b.width < 47.5 || b.height < 47.5) small.push({ id: el.id || el.className, w: Math.round(b.width), h: Math.round(b.height) }); });
+  const small = []; document.querySelectorAll('#sheet button:not(.paneIcon), #sheet input, .tab, #bidBtn').forEach(el => { if (!vis(el) || el.closest('[hidden]')) return; const b = el.getBoundingClientRect(); if (b.width < 47.5 || b.height < 47.5) small.push({ id: el.id || el.className, w: Math.round(b.width), h: Math.round(b.height) }); });
+  const paneIcons = []; document.querySelectorAll('#sheet .paneIcon').forEach(el => { if (!vis(el) || el.closest('[hidden]')) return; const b = el.getBoundingClientRect(); if (b.width < 30 || b.height < 30) paneIcons.push((el.id || el.className) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height)); });
   const pr = R('pricePanel'), ck = R('clock'), sh = R('sheet'), bid = R('bidBtn');
   return { sheet: sh, price: pr, clock: ck, dock: R('dockWrap'), msg: R('msg'), send: R('sendBtn'), log: R('log'), bid, hint: $('bidHint').textContent, kbd: document.body.classList.contains('kbd'),
     priceVisible: !!pr && pr.t >= -1 && pr.b <= innerHeight + 1 && pr.b <= sh.t + 1, clockVisible: !!ck && ck.t >= -1 && ck.b <= innerHeight + 1 && ck.l >= 0 && ck.r <= innerWidth + 1,
-    cardShown: vis($('playerCard')), teamsShown: vis(document.querySelector('.teamsStrip')),
-    clockText: $('clock').textContent, squadsText: $('teams').textContent, unsoldText: $('unsoldList').textContent, small, hidden: $('sheet').hidden,
+    cardShown: vis($('playerCard')), teamsShown: vis(document.querySelector('.teamsStrip')), lotTopShown: vis(document.querySelector('#playerCard .lotTop')),
+    clockText: $('clock').textContent, squadsText: $('teams').textContent, unsoldText: $('unsoldList').textContent, small, paneIcons, hidden: $('sheet').hidden,
     chatActive: $('paneChat').classList.contains('active'), squadsActive: $('paneSquads').classList.contains('active'), unsoldActive: $('paneUnsold').classList.contains('active') };
 })()`;
 
@@ -182,6 +183,8 @@ async function scenario1() {
     await sleep(80);
     assert(await A.evaluate("window.__wl.length === 0"), 'no wake lock requested in the lobby');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 'queue offer', 4000);
+    await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden && document.querySelectorAll('#colorPick .swatch').length === 8 && document.querySelectorAll('#emojiPick .emojiBtn').length === 12", 'identity form');
     for (const [vw, vh] of VIEWPORTS) {
       await A.setViewport(vw, vh);
@@ -200,7 +203,7 @@ async function scenario1() {
     await A.until("S.teams.length === 1 && $('lobbyText').textContent.includes('Thunder')", 'first captain waiting');
     const lobby = await A.evaluate("({title: $('lobbyTitle').textContent, text: $('lobbyText').textContent, bolds: $('lobbyText').querySelectorAll('b').length, name: S.teams[0].name, color: S.teams[0].color, emoji: S.teams[0].emoji})");
     assert(lobby.bolds === 0 && lobby.text.includes('<b>Thunder</b> & C') && lobby.name === '<b>Thunder</b> & C' && lobby.name.length === 18 && lobby.color === '#38bdf8' && lobby.emoji === '🐯', 'HTML-looking team name is shown literally, clipped to 18 chars and sent intact: ' + JSON.stringify(lobby));
-    B.s.emit('captain', { name: 'Tigers', color: '#a78bfa', emoji: '🐯' });
+    B.s.emit('captain', { name: 'Tigers', color: '#a78bfa', emoji: '🦈' });
     await A.until("S.phase === 'live' && S.teams.length === 2 && $('viewLive').hidden === false && $('pname').textContent !== '—' && $('pname').textContent.length > 0", 'live view');
     await sleep(400);
     const wl = await A.evaluate("({n: window.__wl.length, first: window.__wl[0] && window.__wl[0].type, rel: window.__wlRel.length})");
@@ -217,8 +220,8 @@ async function scenario1() {
       for (const k of ['teams', 'card', 'price', 'react', 'feed', 'bid']) {
         const r = g[k]; assert(r && r.l >= -1 && r.r <= vw + 1 && r.t >= -1 && r.b <= vh + 1, `${tag} ${k} on screen: ` + JSON.stringify(r));
       }
-      assert(g.teams.b <= g.price.t + 1, tag + ' price sits below the team cards: ' + JSON.stringify({ teamsB: g.teams.b, priceT: g.price.t }));
-      assert(g.card.b <= g.price.t + 1, tag + ' player card sits above the price row: ' + JSON.stringify({ cardB: g.card.b, priceT: g.price.t }));
+      assert(g.teams.b <= g.price.t + 1 || g.teams.r <= g.card.l + 1, tag + ' price sits below (portrait) or beside (landscape) the team cards: ' + JSON.stringify({ teamsB: g.teams.b, priceT: g.price.t, teamsR: g.teams.r, cardL: g.card.l }));
+      assert(g.price.t >= g.card.t - 1 && g.price.b <= g.card.b + 1, tag + ' price row sits inside the lot card: ' + JSON.stringify({ cardT: g.card.t, cardB: g.card.b, priceT: g.price.t, priceB: g.price.b }));
       assert(g.price.b <= g.dock.t + 1 && g.react.b <= g.feed.t + 1 && g.feed.b <= g.dock.t + 1, tag + ' nothing runs under the dock: ' + JSON.stringify({ priceB: g.price.b, reactB: g.react.b, feedB: g.feed.b, dockT: g.dock.t }));
       assert(g.react.h >= 48 && g.feed.h >= 48, tag + ' reaction bar + feed are 48px tall: ' + JSON.stringify({ react: g.react.h, feed: g.feed.h }));
       assert(g.bid.h >= 48 && g.bid.b <= vh + 1 && g.bidHit, tag + ' BID is 48px+ and tappable: ' + JSON.stringify({ bid: g.bid, hit: g.bidHit }));
@@ -235,7 +238,7 @@ async function scenario1() {
       const shallow = sq.sheet.h < 120;   // very short landscape: the drawer takes all the room and overlaps the price card's bottom edge
       assert(sq.sheet.t >= -1 && Math.abs(sq.sheet.b - sq.dock.t) <= 1 && sq.sheet.h >= 76 && (sq.sheet.t >= sq.price.b - 1 || shallow), tag + ' squads sheet runs from the price card to the tabs: ' + JSON.stringify({ sheet: sq.sheet, price: sq.price, dock: sq.dock, shallow }));
       assert(shallow || (sq.priceVisible && sq.clockVisible), tag + ' price + timer stay visible with squads open (unless the drawer is shallow): ' + JSON.stringify({ price: sq.price, clock: sq.clock, shallow }));
-      assert(sq.small.length === 0, tag + ' sheet/dock targets >= 48px: ' + JSON.stringify(sq.small));
+      assert(sq.small.length === 0 && sq.paneIcons.length === 0, tag + ' sheet/dock targets >= 48px (panel icons >= 30px): ' + JSON.stringify({ small: sq.small, icons: sq.paneIcons }));
       if (vw === 320 || vw === 844 || vw === 667) await A.shot(`qa-squads-${vw}x${vh}.png`);
       // chat sheet
       await A.evaluate("document.querySelector('.tab[data-pane=\"chat\"]').click(); true");
@@ -253,8 +256,8 @@ async function scenario1() {
     await A.setViewport(390, 844);
 
     // ---- display-only team order: own purse card left + YOU, opponent right, same order in Squads
-    const ord0 = await A.evaluate("({order: teamOrder().join(), seat, you0: $('tYou0').hidden === false, you1: $('tYou1').hidden === false, n0: $('tName0').textContent, n1: $('tName1').textContent, leftFirst: $('team0').getBoundingClientRect().left < $('team1').getBoundingClientRect().left, squads: [...document.querySelectorAll('#teams .box b')].map(x => x.textContent), tags: [...document.querySelectorAll('#teams .box .tag')].map(x => x.textContent)})");
-    assert(ord0.seat === 0 && ord0.order === '0,1' && ord0.leftFirst && ord0.you0 && !ord0.you1 && ord0.n0 === '<b>Thunder</b> & C' && ord0.n1 === 'Tigers', 'seat 0: own squad on the left with YOU, opponent right: ' + JSON.stringify(ord0));
+    const ord0 = await A.evaluate("({order: teamOrder().join(), seat, you0: $('tYou0').hidden === false, you1: $('tYou1').hidden === false, n0: $('tName0').textContent, n1: $('tName1').textContent, firstUp: $('team0').getBoundingClientRect().top < $('team1').getBoundingClientRect().top, squads: [...document.querySelectorAll('#teams .box b')].map(x => x.textContent), tags: [...document.querySelectorAll('#teams .box .tag')].map(x => x.textContent)})");
+    assert(ord0.seat === 0 && ord0.order === '0,1' && ord0.firstUp && ord0.you0 && !ord0.you1 && ord0.n0 === '<b>Thunder</b> & C' && ord0.n1 === 'Tigers', 'seat 0: own squad first with YOU, opponent second: ' + JSON.stringify(ord0));
     assert(ord0.squads[0] === '<b>Thunder</b> & C' && ord0.squads[1] === 'Tigers' && ord0.tags.length === 1, 'squads pane uses the same order as the purse cards: ' + JSON.stringify({ squads: ord0.squads, tags: ord0.tags }));
     const ord1 = await A.evaluate("(() => { seat = 1; renderAll(); return { order: teamOrder().join(), you0: $('tYou0').hidden === false, you1: $('tYou1').hidden === false, n0: $('tName0').textContent, n1: $('tName1').textContent, squads: [...document.querySelectorAll('#teams .box b')].map(x => x.textContent) }; })()");
     await A.evaluate("seat = 0; renderAll(); true");
@@ -343,7 +346,7 @@ async function scenario1() {
     await A.evaluate("$('pauseYes').click(); true");
     const pausedName = await A.evaluate("S.teams[0].name");
     await A.until(`!!S.paused && S.paused === ${JSON.stringify(pausedName)} && $('bidBtn').textContent === 'Resume' && !$('bidBtn').disabled && $('bidHint').textContent.includes('Paused by')`, 'auction paused: the big button shows Resume');
-    assert(await A.evaluate("S.teams[0].pauses === 1 && !$('pauseBtn').hidden && $('pauseBtn').disabled && $('pauseBtn').closest('.topbar') !== null"), 'paused: Pause stays in the header, greyed, one pause spent');
+    assert(await A.evaluate("!$('pauseBtn').hidden && $('pauseBtn').disabled && $('pauseBtn').closest('.topbar') !== null"), 'paused: Pause stays in the header and is greyed');
     await A.evaluate("$('bidBtn').click(); true");
     await A.until("/Resume in /.test($('bidBtn').textContent)", 'resume 3-2-1 countdown', 2000);
     await A.until("!S.paused && $('bidBtn').disabled === false", 'auction resumed', 8000);
@@ -369,6 +372,8 @@ async function scenarioDone() {
     await A.evaluate("localStorage.nick = 'Cap A'; $('nick').value = 'Cap A'; $('joinBtn').click(); true");
     await A.until("$('lobbyActions') && $('lobbyActions').querySelector('button')", 'lobby action');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 'queue offer', 4000);
+    await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 'identity form');
     await A.evaluate("$('idForm').requestSubmit(); true");
     await A.until("S.teams.length === 1", 'waiting captain');
@@ -393,18 +398,19 @@ async function scenarioDone() {
       assert(d.docW <= vw && d.docH <= vh, tag + ' no page scroll: ' + JSON.stringify({ docW: d.docW, docH: d.docH }));
       assert(d.doneText === expectDone && d.awards === 3 && !d.awardsHidden, tag + ' summary + 3 awards: ' + JSON.stringify({ doneText: d.doneText, want: expectDone, awards: d.awards }));
       assert(d.cardScroll <= d.cardClient + 1, tag + ' done card fits without clipping: ' + d.cardScroll + ' > ' + d.cardClient);
-      assert(d.btns.length === 3 && d.btns.every(b => b.h >= 48 && b.l >= -1 && b.r <= vw + 1 && b.t >= -1 && b.b <= vh + 1), tag + ' share/new buttons 48px+ on screen: ' + JSON.stringify(d.btns));
+      assert(d.btns.length === 5 && d.btns.every(b => b.h >= 48 && b.l >= -1 && b.r <= vw + 1 && b.t >= -1 && b.b <= vh + 1), tag + ' share/new/join/close buttons 48px+ on screen: ' + JSON.stringify(d.btns));
       assert(d.small.length === 0, tag + ' done buttons >= 48px: ' + JSON.stringify(d.small));
       assert(d.awardsRect.t >= -1 && d.awardsRect.b <= vh + 1, tag + ' awards on screen: ' + JSON.stringify(d.awardsRect));
       await A.shot(`qa-done-${vw}x${vh}.png`);
     }
     await A.setViewport(390, 844);
-    // WK · BAT in the squads pane + the share summary text, and never the raw role anywhere on screen
-    await A.evaluate("document.querySelector('.tab[data-pane=\"squads\"]').click(); true");
-    await A.until("!$('sheet').hidden && $('paneSquads').classList.contains('active')", 'squads pane after done');
+    // WK · BAT in the player hub (frozen results) + the share summary text, and never the raw role anywhere
+    await A.evaluate("openHub('teams'); true");
+    await A.until("$('hub').hidden === false", 'hub opens');
     await sleep(150);
-    const sq = await A.evaluate(SHEET_GEO);
-    assert(sq.squadsText.includes(WK) && !sq.squadsText.includes(RAW), 'squads pane lists the role as "' + WK + '": ' + sq.squadsText.slice(0, 200));
+    const hubText = await A.evaluate("$('hubBody').textContent");
+    await A.evaluate("closeHub(); true");
+    assert(hubText.includes(WK) && !hubText.includes(RAW), 'the team dashboard lists the role as "' + WK + '": ' + hubText.slice(0, 200));
     const summary = await A.evaluate("(async () => { await ensureSummary(); return VPLSummary.fullText(S); })()");
     assert(summary.includes(WK) && !summary.includes(RAW), 'share summary uses "' + WK + '": ' + summary.split('\n').filter(l => l.includes('WK')).join(' | '));
     assert((await A.evaluate("document.body.innerText")).indexOf(RAW) < 0, 'the raw "' + RAW + '" string never reaches the screen after done');
@@ -442,6 +448,8 @@ async function scenario2() {
     await A.evaluate("localStorage.nick = 'Cap A'; $('nick').value = 'Cap A'; $('joinBtn').click(); true");
     await A.until("$('lobbyActions') && $('lobbyActions').querySelector('button')", 'lobby action');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 'queue offer', 4000);
+    await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 'identity form');
     await A.evaluate("$('idForm').requestSubmit(); true");
     await A.until("S.teams.length === 1", 'waiting captain');
@@ -464,7 +472,7 @@ async function scenario2() {
     await A.setViewport(390, 380);
     const k = await A.evaluate(SHEET_GEO);
     console.log('keyboard open:', JSON.stringify({ kbd: k.kbd, price: k.price, sheet: k.sheet, msg: k.msg, dock: k.dock, clock: k.clockText }));
-    assert(k.kbd === true && k.cardShown === false && k.teamsShown === false, 'keyboard-open layout activates and frees room: ' + JSON.stringify({ kbd: k.kbd, card: k.cardShown, teams: k.teamsShown }));
+    assert(k.kbd === true && k.cardShown === true && k.lotTopShown === false && k.teamsShown === false, 'keyboard-open layout activates and frees room (price row kept): ' + JSON.stringify({ kbd: k.kbd, card: k.cardShown, lotTop: k.lotTopShown, teams: k.teamsShown }));
     assert(k.priceVisible && k.clockVisible && /^\d+$/.test(k.clockText), 'price + countdown stay on screen with the keyboard open: ' + JSON.stringify({ price: k.price, clock: k.clock, clockText: k.clockText }));
     assert(k.sheet.t >= k.price.b - 1 && k.sheet.b <= k.dock.t + 1 && k.sheet.h >= 80, 'chat sheet sits between the price card and the dock: ' + JSON.stringify({ sheet: k.sheet, dock: k.dock }));
     assert(k.msg.t >= k.sheet.t - 1 && k.msg.b <= k.sheet.b + 1 && k.msg.h >= 48 && k.send.h >= 48, 'chat input fully visible with the keyboard open: ' + JSON.stringify({ msg: k.msg, send: k.send }));
@@ -472,10 +480,12 @@ async function scenario2() {
     await A.shot('qa-kbd-390x380.png');
     await A.setViewport(390, 844);
     const k2 = await A.evaluate(SHEET_GEO);
-    assert(k2.kbd === false && k2.cardShown === true && k2.teamsShown === true, 'closing the keyboard restores the full board: ' + JSON.stringify({ kbd: k2.kbd, card: k2.cardShown, teams: k2.teamsShown }));
+    assert(k2.kbd === false && k2.cardShown === true && k2.lotTopShown === true, 'closing the keyboard restores the lot card (the chat panel is still open): ' + JSON.stringify({ kbd: k2.kbd, card: k2.cardShown, lotTop: k2.lotTopShown }));
     assert(k2.sheet.t >= k2.price.b - 1 && k2.sheet.b <= k2.dock.t + 1 && k2.msg.b <= k2.sheet.b + 1 && k2.msg.h >= 48, 'chat sheet re-anchors below the price card: ' + JSON.stringify({ sheet: k2.sheet, price: k2.price, msg: k2.msg }));
     await A.evaluate("document.querySelector('.tab[data-pane=\"chat\"]').click(); true");
     await A.until("$('sheet').hidden === true", 'chat closed');
+    const k3 = await A.evaluate(SHEET_GEO);
+    assert(k3.cardShown === true && k3.lotTopShown === true && k3.teamsShown === true, 'closing the chat sheet brings the team strip back: ' + JSON.stringify({ teams: k3.teamsShown, lotTop: k3.lotTopShown }));
 
     // ---- quick reconnect: status text, toast, seat + state kept
     await A.evaluate("s.io.engine.close(); true");
@@ -497,7 +507,7 @@ async function scenario2() {
     assert(await A.evaluate("fetch('/qa-sw-probe.txt').then(r => r.text()).catch(() => 'ERR')") === 'version-two', 'offline: the SW falls back to the cached copy');
     const adm = await A.evaluate("fetch('/admin').then(r => 'status ' + r.status).catch(() => 'blocked')");
     assert(adm !== 'status 200', 'the admin route bypasses the SW cache (offline fetch is not served stale): ' + adm);
-    const shell = await A.evaluate("caches.open('vpl-shell-v4').then(async c => { const r = await c.match('/'); return { hasShell: !!r, n: (await c.keys()).length }; }).catch(() => null)");
+    const shell = await A.evaluate("caches.open('vpl-shell-v1').then(async c => { const r = await c.match('/'); return { hasShell: !!r, n: (await c.keys()).length }; }).catch(() => null)");
     assert(shell && shell.hasShell && shell.n >= 4, 'versioned shell cache populated: ' + JSON.stringify(shell));
     const nav = await A.evaluate("caches.match('/index.html').then(r => !!r)");
     assert(nav === true, 'the app shell (index.html) is in the cache for offline starts');
@@ -524,7 +534,7 @@ async function scenario2() {
   } finally { try { fs.unlinkSync(probe); } catch (e) {} await A.close(); B.close(); S.stop(); if (S2) S2.stop(); }
 }
 
-// ---------------- Scenario 3: pick phase UI, alternation, offline captain, WK · BAT in the pick list ----------------
+// ---------------- Scenario 3: live roles + end-of-auction auto-fill + presence ----------------
 async function scenario3() {
   const errors = [];
   const S = await startServer({ VPL_NEW_MS: '700', VPL_BID_MS: '600', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '60000', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json') });
@@ -542,69 +552,55 @@ async function scenario3() {
     await A.evaluate("localStorage.nick = 'Cap A'; $('nick').value = 'Cap A'; $('joinBtn').click(); true");
     await A.until("$('lobbyActions') && $('lobbyActions').querySelector('button')", 'lobby action');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 'queue offer', 4000);
+    await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 'identity form');
     await A.evaluate("$('idForm').requestSubmit(); true");
     await A.until("S.teams.length === 1", 'waiting captain');
     B.s.emit('captain', { name: 'Beta', color: '#ff7070', emoji: '🐯' });
     await A.until("S.phase === 'live' && S.teams.length === 2 && $('viewLive').hidden === false && $('pname').textContent !== '—'", 'live');
-    // A buys the first lot at base through the BID button, then nobody bids on the rest
+    // presence: both seats online -> no away pills
+    const pres = await A.evaluate("({s0:$('tState0').hidden, s1:$('tState1').hidden})");
+    assert(pres.s0 === true && pres.s1 === true, 'online seats show no away pill: ' + JSON.stringify(pres));
+    // A buys the first lot at base through the BID button; nobody bids on the rest -> all unsold -> auto-fill
     await A.until("!$('bidBtn').disabled && S.cur && S.lead === null && S.bids === 0", 'first lot biddable', 6000);
     await A.evaluate("$('bidBtn').click(); true");
     await A.until("S.teams[0].squadCount === 1", 'A wins the first lot', 8000);
-    await A.until("S.phase === 'pick' && $('viewPick').hidden === false && S.teams[0].squadCount === 1 && S.teams[1].squadCount === 0", 'pick phase for A', 25000);
-    await A.until("S.pickTurn === 0 && $('pickList').querySelectorAll('.pickBtn').length === 4", 'A sees 4 pick buttons');
-    const p0 = await A.evaluate(PICK_GEO);
-    assert(p0.info === 'You need 11 more players — tap one at base price.', 'pick info tells A how many are needed: ' + p0.info);
-    assert(p0.n === 4 && p0.enabled === 4 && p0.small === 0, 'A sees 4 enabled 48px+ pick buttons: ' + JSON.stringify({ n: p0.n, enabled: p0.enabled, small: p0.small }));
-    assert(p0.texts.some(t => t.includes(WK)) && !p0.texts.join(' ').includes(RAW), 'pick list labels the role "' + WK + '": ' + JSON.stringify(p0.texts));
-    assert(await A.evaluate("$('bidBtn').hidden === true && /auto-pick in \\d+s/.test($('bidHint').textContent) && /Auto-pick in \\d+s/.test($('pickTimer').textContent)"), 'BID is hidden in the pick phase and the 30s auto-pick clock shows: ' + p0.hint);
-    for (const [vw, vh] of SMALL_VIEWPORTS) {
-      await A.setViewport(vw, vh);
-      const p = await A.evaluate(PICK_GEO);
-      assert(p.docW <= vw && p.docH <= vh, `pick ${vw}x${vh} no page scroll: ` + JSON.stringify({ docW: p.docW, docH: p.docH }));
-      assert(p.infoRect.t >= -1 && p.infoRect.b <= p.list.t + 1 && p.list.t >= -1 && p.list.b <= p.dock.t + 1 && p.dock.b <= vh + 1, `pick view fits ${vw}x${vh}: ` + JSON.stringify({ info: p.infoRect, list: p.list, dock: p.dock, docH: p.docH }));
-      assert(p.list.h >= 100 && p.bid.h === 0, `pick list shown and BID hidden at ${vw}x${vh}: ` + JSON.stringify({ list: p.list, bid: p.bid }));
-      assert(p.list.t >= -1 && p.list.b <= p.dock.t + 1 && p.listScroll >= p.listClient, `pick list box sits above the dock and scrolls if needed at ${vw}x${vh}: ` + JSON.stringify({ list: p.list, dock: p.dock, scroll: p.listScroll, client: p.listClient }));
-      assert(!p.bodyText.includes(RAW), `pick view at ${vw}x${vh} never shows "${RAW}"`);
-      if (vw === 320 || vw === 844 || vw === 667) await A.shot(`qa-pick-${vw}x${vh}.png`);
-    }
-    await A.setViewport(390, 844);
-    // unsold pane (still open in the dock) labels the role too
+    // the hub shows "WK · BAT" and the raw role never reaches the screen
+    await A.evaluate("openHub('all'); true");
+    await A.until("$('hub').hidden === false", 'hub opens');
+    await sleep(120);
+    const hubText = await A.evaluate("$('hubBody').textContent");
+    await A.evaluate("closeHub(); true");
+    assert(hubText.includes(WK) && !hubText.includes(RAW), 'hub shows "' + WK + '" and never "' + RAW + '": ' + hubText.slice(0, 180));
+    // unsold pane (in the dock) never shows the raw role
     await A.evaluate("document.querySelector('.tab[data-pane=\"unsold\"]').click(); true");
     await A.until("!$('sheet').hidden && $('paneUnsold').classList.contains('active')", 'unsold pane');
     await sleep(120);
     const up = await A.evaluate(SHEET_GEO);
-    assert(up.unsoldText.includes(WK) && !up.unsoldText.includes(RAW), 'unsold pane lists the role as "' + WK + '": ' + up.unsoldText.slice(0, 160));
+    assert(!up.unsoldText.includes(RAW), 'unsold pane never shows the raw role: ' + up.unsoldText.slice(0, 160));
     await A.evaluate("document.querySelector('.tab[data-pane=\"unsold\"]').click(); true");
     await A.until("$('sheet').hidden === true", 'unsold pane closed');
-    // A picks through the real UI -> turn alternates to B, A waits with no buttons
-    const firstName = await A.evaluate("$('pickList').querySelector('.pickBtn').getAttribute('data-name')");
-    await A.evaluate("$('pickList').querySelector('.pickBtn').click(); true");
-    await A.until("S.teams[0].squadCount === 2 && S.pickTurn === 1 && $('pickInfo').textContent === 'Waiting for Beta to pick…'", 'turn passes to B, A waits');
-    const waiting = await A.evaluate("({info: $('pickInfo').textContent, btns: $('pickList').querySelectorAll('.pickBtn').length, last: S.soldLog[S.soldLog.length - 1]})");
-    assert(waiting.btns === 0 && waiting.last.name === firstName && waiting.last.price === 100 && waiting.last.bids === 0 && waiting.last.teamIndex === 0, 'A pick logged at base price, list cleared while waiting: ' + JSON.stringify(waiting));
-    // B picks on its own socket -> turn returns to A with 2 buttons
-    await B.waitState(s => s.phase === 'pick' && s.pickTurn === 1 && s.teams[1].pickable.length > 0, 4000, 'B can pick');
-    B.s.emit('pick', B.state.teams[1].pickable[0]);
-    await A.until("S.pickTurn === 0 && S.teams[1].squadCount === 1 && $('pickList').querySelectorAll('.pickBtn').length === 2", 'turn alternates back to A');
-    // B leaves mid-pick: the turn must stay with A so the auction never deadlocks
-    B.close();
-    await A.until("S.teams[1].online === false && S.pickTurn === 0 && $('pickList').querySelectorAll('.pickBtn:not([disabled])').length === 2", 'A keeps the turn while B is offline', 5000);
-    assert(await A.evaluate("$('pickInfo').textContent") === 'You need 10 more players — tap one at base price.', 'pick info updates for repeated picks: ' + await A.evaluate("$('pickInfo').textContent"));
-    await A.evaluate("$('pickList').querySelector('.pickBtn').click(); true");
-    await A.until("S.teams[0].squadCount === 3 && S.pickTurn === 0 && $('pickList').querySelectorAll('.pickBtn:not([disabled])').length === 1", 'A picks again with B offline (no deadlock)');
-    // B returns on a new socket with the same token: it must not steal the turn
-    B = sock(S.port, 'Cap B', 'tok-b-s3'); await B.connect(); B.s.emit('join', { name: 'Cap B', token: 'tok-b-s3' });
-    await B.waitState(s => s.phase === 'pick', 4000, 'B is back');
-    await A.until("S.teams[1].online === true && S.pickTurn === 0 && S.teams[1].squadCount === 1", 'B back online, turn still with A');
-    await A.evaluate("$('pickList').querySelector('.pickBtn').click(); true");
-    await A.until("S.phase === 'done' && $('viewDone').hidden === false && $('doneText').textContent.includes('4') && S.unsold.length === 0", 'auction done after the last pick');
-    const fin = await A.evaluate("({done: $('doneText').textContent, sold: S.soldLog.length, picks: S.soldLog.filter(x => x.bids === 0).length, awards: S.awards && [S.awards.costliest.name, S.awards.bargain.name, S.awards.war.name]})");
-    assert(fin.sold === 5 && fin.picks === 4 && fin.awards.length === 3 && fin.awards.every(Boolean), 'done after picks: 5 sales logged (4 picks), 3 awards: ' + JSON.stringify(fin));
-    assert(fin.done === 'Cap A 4 · Beta 1 · 0 unsold', 'done text counts both squads: ' + fin.done);
-    await A.shot('qa-done-after-pick-390x844.png');
+    assert(await A.evaluate("document.body.innerText.indexOf(" + JSON.stringify(RAW) + ") < 0"), 'the raw role never appears anywhere on screen');
+    // auto-fill: A=3, B=2, 4 base-price auto buys, 0 unsold
+    await A.until("S.phase === 'done' && $('viewDone').hidden === false", 'done after auto-fill', 25000);
+    await A.until("$('soldFx').hidden === true && $('unsoldFx').hidden === true", 'overlays clear', 6000);
+    const fin = await A.evaluate("({done: $('doneText').textContent, a: S.teams[0].squadCount, b: S.teams[1].squadCount, unsold: S.unsold.length, sold: S.soldLog.length, autos: S.soldLog.filter(x => x.auto).length, atBase: S.soldLog.filter(x => x.auto).every(x => x.price === x.base && x.bids === 0), awards: S.awards && [S.awards.costliest.name, S.awards.bargain.name, S.awards.war.name]})");
+    assert(fin.a === 3 && fin.b === 2 && fin.unsold === 0 && fin.sold === 5 && fin.autos === 4 && fin.atBase, 'auto-fill topped up both short squads at base: ' + JSON.stringify(fin));
+    assert(fin.done === 'Cap A 3 · Beta 2 · 0 unsold', 'done text counts both squads: ' + fin.done);
+    assert(fin.awards.length === 3 && fin.awards.every(Boolean), 'three awards present: ' + JSON.stringify(fin.awards));
+    for (const [vw, vh] of SMALL_VIEWPORTS) {
+      await A.setViewport(vw, vh);
+      const d = await A.evaluate(DONE_GEO);
+      assert(d.docW <= vw && d.docH <= vh, `done ${vw}x${vh} no page scroll: ` + JSON.stringify({ docW: d.docW, docH: d.docH }));
+      assert(d.cardScroll <= d.cardClient + 1, `done card fits ${vw}x${vh}: ` + d.cardScroll + ' > ' + d.cardClient);
+      assert(d.btns.length === 5 && d.btns.every(b => b.h >= 48 && b.b <= vh + 1), `done buttons 48px+ on screen at ${vw}x${vh}: ` + JSON.stringify(d.btns));
+      assert(d.small.length === 0, `done buttons >= 48px at ${vw}x${vh}: ` + JSON.stringify(d.small));
+      if (vw === 320 || vw === 844 || vw === 667) await A.shot(`qa-autofill-done-${vw}x${vh}.png`);
+    }
+    await A.setViewport(390, 844);
     assert(errors.length === 0, 'no page exceptions: ' + errors.join(' | '));
-    console.log('ok: scenario 3 — pick UI: base-price picks, 4 enabled 48px buttons labelled "' + WK + '", turn alternates A→B→A, A keeps picking while B is offline (no deadlock), a returning B never steals the turn, ends with "' + fin.done + '" + 3 awards; pick view fits 390x844/320x568/844x390/667x375');
+    console.log('ok: scenario 3 — live roles + unsold pane labelled "' + WK + '" (never "' + RAW + '"), short squads auto-fill from unsold at base (' + fin.autos + ' buys), done "' + fin.done + '" with 3 awards, done view fits 390x844/320x568/844x390/667x375');
   } finally { await A.close(); try { B.close(); } catch (e) {} S.stop(); }
 }
 

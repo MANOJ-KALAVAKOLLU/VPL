@@ -25,7 +25,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
     assert(/manifest\+json|application\/json/.test(ct), 'manifest content-type: ' + ct);
     const manifest = await mRes.json();
     assert(manifest.name && manifest.short_name === 'VPL' && manifest.start_url === '/' && manifest.display === 'standalone', 'manifest fields');
-    assert(manifest.theme_color === '#0f3d2e' && manifest.background_color === '#0f3d2e', 'manifest colors');
+    assert(manifest.theme_color === '#1F5F3A' && manifest.background_color === '#1F5F3A', 'manifest colors');
     const sizes = manifest.icons.map(i => i.sizes + ':' + i.purpose);
     assert(sizes.includes('192x192:any') && sizes.includes('512x512:any') && sizes.includes('512x512:maskable'), 'manifest icons ' + sizes);
     for (const icon of manifest.icons) {

@@ -96,13 +96,13 @@ const CHROME = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C
 
     // done phase -> share buttons
     await until("$('stage').textContent.includes('Auction complete')", 'done phase');
-    await until("document.querySelectorAll('#teams button').length === 2", 'team share buttons');
+    await until("document.querySelectorAll('#teams .shareBtn').length === 2", 'team share buttons');
     await ev("Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__share = d; } }); true");
     await ev("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Share full summary')).click(); true");
     await until("!!window.__share", 'full share');
     const full = JSON.parse(await ev("JSON.stringify(window.__share)"));
     assert(full.text.includes('Auction summary') && full.text.includes('Alpha') && full.text.includes('Beta') && full.text.includes('Browser Star'), 'full share text: ' + full.text);
-    await ev("window.__share = null; [...document.querySelectorAll('#teams button')].find(b => b.closest('.box').textContent.includes('Alpha')).click(); true");
+    await ev("window.__share = null; [...document.querySelectorAll('#teams .shareBtn')].find(b => b.closest('.box').textContent.includes('Alpha')).click(); true");
     await until("!!window.__share", 'team share');
     const teamShare = JSON.parse(await ev("JSON.stringify(window.__share)"));
     assert(teamShare.text.includes('Alpha') && teamShare.text.includes('Browser Star ₹300') && teamShare.text.includes('Spent ₹300'), 'team share text: ' + teamShare.text);

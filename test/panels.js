@@ -83,10 +83,11 @@ const MEASURE = `(() => {
     call: { text: $('call').textContent, hidden: $('call').hidden, rect: R('call'), vis: vis($('call')) },
     war: { hidden: $('war').hidden, rect: R('war'), vis: vis($('war')) },
     ring: R('ringWrap'), clock: $('clock').textContent,
-    sheet: { hidden: sh.hidden, pane: (document.querySelector('.pane.active') || {}).id || '', rect: R('sheet'), inner: R(document.querySelector('.pane.active')), gapToPrice: Math.round(s.top - pp.getBoundingClientRect().bottom), gapToTabs: Math.round(tabsR.top - s.bottom) },
+    sheet: { hidden: sh.hidden, pane: (document.querySelector('.pane.active') || {}).id || '', rect: R('sheet'), inner: R(document.querySelector('.pane.active')), gapToLot: Math.round(s.top - $('playerCard').getBoundingClientRect().bottom), gapToTabs: Math.round(tabsR.top - s.bottom) },
     covers: { react: s.top <= rbR.top + 1 && s.bottom >= rbR.bottom - 1, feed: s.top <= fR.top + 1 && s.bottom >= fR.bottom - 1, reactVis: vis(rb), feedVis: vis(fd) },
     react: R('reactBar'), feed: R('activityFeed'), feedWidth: R('activityFeed'), stageTop: R(document.querySelector('.stage')), dock: R('dock'), tabs: R(tabs), bidArea: R('bidArea'),
-    team0: { text: name0.textContent, rect: R('tName0'), over: name0.scrollWidth > name0.clientWidth + 1, nameH: Math.round(name0.getBoundingClientRect().height), card: R('team0'), you: R('tYou0'), youBesidePurse: (() => { const y = you0.getBoundingClientRect(), p = $('tPurse0').getBoundingClientRect(); return !you0.hidden && Math.abs((y.top + y.bottom) / 2 - (p.top + p.bottom) / 2) < Math.max(y.height, p.height) / 2 + 2 && y.left > p.left; })(), youVis: vis(you0), purse: R('tPurse0'), teamNameMax: S.teams[0] ? S.teams[0].name.length : 0 },
+    team0: { text: name0.textContent, rect: R('tName0'), over: name0.scrollWidth > name0.clientWidth + 1, nameH: Math.round(name0.getBoundingClientRect().height), card: R('team0'), you: R('tYou0'), youBeforePurse: (() => { const y = you0.getBoundingClientRect(), p = $('tPurse0').getBoundingClientRect(); return !you0.hidden && Math.abs((y.top + y.bottom) / 2 - (p.top + p.bottom) / 2) < Math.max(y.height, p.height) / 2 + 2 && y.left < p.left; })(), youVis: vis(you0), purse: R('tPurse0'), teamNameMax: S.teams[0] ? S.teams[0].name.length : 0 },
+    teamsVisible: vis(document.querySelector('.teamsStrip')),
     small,
   };
 })()`;
@@ -105,6 +106,8 @@ const MEASURE = `(() => {
     await A.evaluate("localStorage.nick='Cap A'; $('nick').value='Cap A'; $('joinBtn').click(); true");
     await A.until("$('lobbyActions') && $('lobbyActions').querySelector('button')", 'A lobby');
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 'queue offer');
+    await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 'identity form');
     await A.evaluate("$('idForm').requestSubmit(); true");
     await A.until("S.teams.length === 1", 'A captain');
@@ -113,7 +116,8 @@ const MEASURE = `(() => {
     B.s.emit('captain', { name: 'Tigers', color: '#a78bfa', emoji: '🐯' });
     await A.until("S.phase === 'live' && S.teams.length === 2 && $('pname').textContent !== '—'", 'live');
     await V.until("S.phase === 'live'", 'V live');
-    await sleep(400);
+    await A.until("!$('playerCard').classList.contains('enter')", 'lot card slide-in settles', 3000);
+    await sleep(200);
 
     const VIEWPORTS = [[320, 607], [320, 568], [360, 640], [390, 844]];
     const PANELS = [['none', null], ['squads', 'squads'], ['unsold', 'unsold'], ['chat', 'chat']];
@@ -150,7 +154,7 @@ const MEASURE = `(() => {
           const m = await A.evaluate(MEASURE);
           const v = await V.evaluate(MEASURE);
           priceHeights.push({ set, h: m.pricePanel.h });
-          if (pane) sheetGeom[`${vw}x${vh}|${pname}`] = { top: m.sheet.rect.t, h: m.sheet.rect.h, gapToPrice: m.sheet.gapToPrice, gapToTabs: m.sheet.gapToTabs };
+          if (pane) sheetGeom[`${vw}x${vh}|${pname}`] = { top: m.sheet.rect.t, h: m.sheet.rect.h, gapToLot: m.sheet.gapToLot, gapToTabs: m.sheet.gapToTabs };
           if (SHOT) await A.shot(`panels-${vw}x${vh}-${phase}-${pname}.png`);
 
           // --- page fit
@@ -173,7 +177,7 @@ const MEASURE = `(() => {
 
           // --- bug 3: sheet spans price-card bottom to tabs, same height every time, covers reactions + buzz
           if (pane) {
-            check(set, 'sheet starts at price card bottom', Math.abs(m.sheet.gapToPrice) <= 1, `gap=${m.sheet.gapToPrice}`);
+            check(set, 'sheet starts at the lot card bottom', Math.abs(m.sheet.gapToLot) <= 1, `gap=${m.sheet.gapToLot}`);
             check(set, 'sheet ends at tabs', Math.abs(m.sheet.gapToTabs) <= 1, `gap=${m.sheet.gapToTabs}`);
             check(set, 'sheet covers reactions + live buzz', m.covers.react && m.covers.feed, JSON.stringify(m.covers));
           }
@@ -186,10 +190,14 @@ const MEASURE = `(() => {
             check(set, 'spectator has no Pause control', m.pause.hidden, JSON.stringify(m.pause));
           }
 
-          // --- bug 5: team name on its own full line, YOU beside the purse
-          check(set, 'team name not clipped', !m.team0.over, JSON.stringify({ text: m.team0.text, rect: m.team0.rect }));
-          check(set, 'YOU sits beside the purse', m.team0.youBesidePurse, JSON.stringify({ you: m.team0.you, purse: m.team0.purse }));
-          check(set, 'YOU visible for the captain', m.seat !== 0 || m.team0.youVis, JSON.stringify(m.team0.you));
+          // --- team row: name not clipped, YOU before the purse (the strip steps aside while a panel is open)
+          if (m.teamsVisible) {
+            check(set, 'team name not clipped', !m.team0.over, JSON.stringify({ text: m.team0.text, rect: m.team0.rect }));
+            check(set, 'YOU sits on the same row as the purse', m.team0.youBeforePurse, JSON.stringify({ you: m.team0.you, purse: m.team0.purse }));
+            check(set, 'YOU visible for the captain', m.seat !== 0 || m.team0.youVis, JSON.stringify(m.team0.you));
+          } else {
+            check(set, 'team strip hidden while a panel is open', !!pane, 'strip hidden with no panel open');
+          }
 
           // --- bug 6: live buzz spans the whole content column (same width as the reaction row), Pause is in the header
           check(set, 'live buzz is full width', Math.abs(m.feed.l - m.react.l) <= 1 && Math.abs(m.feed.r - m.react.r) <= 1 && m.feed.w >= m.stageTop.w - 20, JSON.stringify({ feed: m.feed, react: m.react, stage: m.stageTop }));

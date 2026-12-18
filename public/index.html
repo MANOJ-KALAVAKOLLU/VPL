@@ -1,15 +1,18 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>VPL — Live Auction</title>
-<meta name="description" content="Vellampalli Premier League — live two-captain cricket auction">
-<meta name="theme-color" content="#0f3d2e">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>VPL — Live Auction | Vellampalli Premier League</title>
+<meta name="description" content="Vellampalli Premier League — live two-captain village cricket auction">
+<meta name="theme-color" content="#1F5F3A">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="VPL">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <style>
-:root{--bg:#07150f;--panel:#0d2b20;--card:#123a2b;--line:#245943;--text:#f4fff9;--muted:#9dc4b3;--gold:#ffc928;--green:#2ee08b;--red:#ff7070;--danger:#ff5c5c}
+:root{--bg:#1F5F3A;--panel:#16452f;--card:#1d5439;--line:#3b7d5b;--text:#FFF8E7;--muted:#e2efe6;--gold:#F2B705;--green:#1F5F3A;--red:#B3261E;--danger:#B3261E;--cream:#FFF8E7;--good:#9fe3bd;--redText:#ff9a92}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -53,19 +56,24 @@ input{font:inherit;color:var(--text)}
 .teamCard.lead,.teamCard.oppLead{border-color:var(--tc);box-shadow:inset 0 0 0 1px var(--tc),0 0 14px var(--glow)}
 .teamName{display:flex;align-items:center;gap:4px;min-width:0;width:100%}
 .tEmoji{width:20px;height:20px;flex:none;border-radius:6px;background:var(--tc);color:#07150f;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1}
-.tName{flex:1 1 auto;font-size:12.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tName{flex:1 1 auto;font-size:12px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tName.long{font-size:11px;letter-spacing:-.15px}
 .teamCard.lead .tName,.teamCard.oppLead .tName{color:var(--tc)}
 .youTag{font-size:8px;font-weight:900;letter-spacing:.5px;color:#10241c;background:var(--green);border-radius:4px;padding:1px 4px;flex:none}
 .offTag{font-size:8px;font-weight:800;color:var(--red);flex:none}
 .purseRow{display:flex;align-items:center;gap:5px;margin-top:1px;min-width:0}
 .purse{font-size:20px;font-weight:900;color:var(--gold);line-height:1.1;letter-spacing:-.3px;white-space:nowrap}
-.maxBid{flex:none;margin-left:auto;font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.maxRow{display:flex;align-items:center;min-width:0;margin-top:0}
+.maxBid{display:block;width:100%;font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
 .squadRow{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:1px;font-size:11px;font-weight:700;color:#c9e7da;white-space:nowrap}
 .squadRow span{overflow:hidden;text-overflow:ellipsis}
 .playerCard{--rc:#fb923c;--rc-tint:rgba(251,146,60,.14);flex:none;background:linear-gradient(135deg,var(--rc-tint),var(--card) 58%);border:1px solid var(--line);border-radius:12px;padding:6px 9px 7px;color:var(--text);min-height:0;overflow:hidden;position:relative}
 .playerCard.star{border:2px solid var(--gold);padding:5px 8px 6px;box-shadow:0 0 0 1px rgba(255,201,40,.25),0 0 18px rgba(255,201,40,.18)}
 .playerCard.enter{animation:cardIn .42s cubic-bezier(.2,.8,.25,1) both}
-@keyframes cardIn{0%{opacity:0;transform:translateX(34px) scale(.98)}60%{opacity:1}100%{opacity:1;transform:none}}
+/* The lot card itself only fades (so the price + timer never move on entrance); the player row slides in. */
+@keyframes cardIn{0%{opacity:0}60%{opacity:1}100%{opacity:1}}
+#playerCard.enter .lotTop{animation:lotSlide .42s cubic-bezier(.2,.8,.25,1) both}
+@keyframes lotSlide{0%{transform:translateX(26px)}100%{transform:none}}
 .pcTop{display:flex;align-items:center;gap:8px;min-width:0}
 .avatar{width:52px;height:52px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;letter-spacing:.5px;color:#fff;line-height:1;background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.38),transparent 46%),var(--rc);box-shadow:inset 0 -10px 16px rgba(0,0,0,.25),0 0 0 2px rgba(255,255,255,.16),0 4px 10px rgba(0,0,0,.3);text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .pcMain{flex:1;min-width:0}
@@ -80,7 +88,7 @@ input{font:inherit;color:var(--text)}
 .badge.starBadge{background:var(--gold);color:#10241c;font-weight:900;letter-spacing:.3px}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;margin:5px 0 0;padding:0}
 .fact{min-width:0}
-.fact dt{margin:0;font-size:9.5px;line-height:1.1;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#8fb8a6}
+.fact dt{margin:0;font-size:9.5px;line-height:1.1;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#d6f1e3}
 .fact dd{margin:1px 0 0;font-size:12px;line-height:1.25;color:#e6f5ee;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .pricePanel{--lead:#245943;--lead-tint:transparent;--priceH:76px;flex:none;height:var(--priceH);background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--lead);border-radius:12px;padding:0 8px 0 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(88px,auto) auto;grid-template-areas:"price status ring";align-items:center;gap:0 8px;position:relative;overflow:hidden;transition:border-color .2s}
 .pricePanel::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 5%,var(--lead-tint) 48%,transparent 92%);transform:translateX(-100%);opacity:0}
@@ -112,8 +120,9 @@ input{font:inherit;color:var(--text)}
 .pricePanel.twice .ringArc{stroke:var(--danger)}
 .clock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;color:#f2fff8;line-height:1;font-variant-numeric:tabular-nums}
 .pricePanel.twice .clock{color:#ff9a9a}
-.pricePanel.twice .ringWrap{animation:heartbeat .82s ease-in-out infinite}
-@keyframes heartbeat{0%,100%{transform:scale(1)}18%{transform:scale(1.12)}36%{transform:scale(1)}54%{transform:scale(1.08)}}
+.pricePanel.twice .ringWrap{animation:heartbeat .82s ease-in-out infinite;border-radius:50%}
+/* A glow pulse, not a scale: the timer ring stays exactly inside the lot card while "Going twice!" shows. */
+@keyframes heartbeat{0%,100%{box-shadow:0 0 0 0 rgba(255,90,90,.55)}18%{box-shadow:0 0 0 7px rgba(255,90,90,0)}36%{box-shadow:0 0 0 0 rgba(255,90,90,.45)}54%{box-shadow:0 0 0 7px rgba(255,90,90,0)}}
 .pricePanel.war .priceMeta{color:#fff}
 .live.outbid .pricePanel{animation:outbidFlash .55s ease-out}
 @keyframes outbidFlash{0%{background:#6b1d24;border-color:var(--danger)}100%{background:var(--panel);border-color:var(--line)}}
@@ -173,6 +182,7 @@ input{font:inherit;color:var(--text)}
 .colorPick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .swatch{width:100%;height:48px;min-height:48px;border-radius:12px;border:2px solid transparent;padding:0;box-shadow:inset 0 0 0 2px #07150f}
 .swatch[aria-pressed=true]{border-color:#fff;box-shadow:inset 0 0 0 2px #07150f,0 0 0 2px var(--gold)}
+.swatch:disabled,.emojiBtn:disabled{opacity:.25;cursor:not-allowed;filter:grayscale(.6)}
 .emojiPick{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px}
 .emojiBtn{height:48px;min-height:48px;border-radius:10px;border:1px solid #245943;background:#0b241b;font-size:20px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center}
 .emojiBtn[aria-pressed=true]{border-color:var(--gold);background:#1a4636;box-shadow:0 0 0 1px var(--gold)}
@@ -193,6 +203,7 @@ input{font:inherit;color:var(--text)}
 .sheetGrip:after{content:"";position:absolute;top:4px;left:50%;width:36px;height:4px;border-radius:99px;background:#3d6b58;transform:translateX(-50%)}
 .sheetBody{position:relative;flex:1;min-height:0;overflow:hidden}
 .pane{position:absolute;inset:0;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 10px 10px}
+#paneSquads{padding-top:12px}
 .pane.active{display:block}
 #paneChat.active{display:flex;flex-direction:column;gap:6px;overflow:hidden;padding:0 10px 8px}
 .log{flex:none;height:50px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:1px;padding-right:2px}
@@ -266,23 +277,30 @@ input{font:inherit;color:var(--text)}
 #toast{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:90vw;padding:10px 16px;border-radius:999px;background:#10241c;color:#fff;font-size:13px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.4)}
 #toast[hidden]{display:none}
 @media (max-width:340px){
-  .teamCard{padding:5px 7px}
+  .teamCard{padding:4px 6px}
+  .teamName{gap:3px}
+  .tEmoji{width:18px;height:18px;font-size:11px}
   .purse{font-size:18.5px}
   .maxBid{font-size:10px}
-  .tName{font-size:12px}
-  .tab{font-size:12px}
+  .tName{font-size:11.5px}
+  .tName.long{font-size:10.5px}
+  .tab{font-size:11.5px}
+  .hubTab{padding:0 7px;font-size:11px}
+  .roleChip{padding:0 8px;font-size:11px}
 }
 /* Short portrait phones (320x568, 320x610): tighten the live board so price, reactions, feed and Bid all fit. */
-@media (max-height:620px) and (orientation:portrait){
+@media (max-height:700px) and (orientation:portrait){
   .stage{padding-top:4px;padding-bottom:2px}
   .pricePanel{--priceH:66px}
   .lobbyCard{justify-content:flex-start;overflow-y:auto;gap:4px;padding-top:2px}
   .live{gap:4px}
+  .facts{display:none}
   .facts dd{-webkit-line-clamp:1}
   .playerCard{padding:4px 8px 5px}
   .avatar{width:46px;height:46px;font-size:18px;border-radius:13px}
   .lobbyCard.identifying{padding:6px 12px}
   .lobbyCard.identifying h2{display:none}
+  .lobbyCard.identifying #idPreview{display:none}
   .doneCard{justify-content:flex-start;overflow-y:auto;gap:6px;padding-top:6px}
   .doneMark{display:none}
   .idForm{gap:4px}
@@ -290,13 +308,24 @@ input{font:inherit;color:var(--text)}
   .colorPick{gap:4px}
 }
 @media (max-height:580px) and (orientation:portrait){
+  .stage{padding-top:2px;padding-bottom:2px}
+  .live{gap:2px}
+  .lobbyCard.identifying{padding:2px 12px}
+  .lobbyCard.identifying .idForm{gap:3px}
+  .lobbyCard.identifying .idPicks{gap:2px}
   .pricePanel{--priceH:60px}
+  .doneCard{gap:3px;padding:3px 12px}
+  .awards{gap:2px}
+  .award{min-height:26px;padding:2px 7px}
+  .doneBtns{gap:3px}
+  .topBuys{font-size:10px;gap:2px}
   .teamCard{padding:3px 7px}
   .purse{font-size:18px}
   .teamName{gap:3px}
   .tEmoji{width:18px;height:18px;font-size:11px}
+  .maxRow{margin-top:0}
+  .maxBid{font-size:10px;line-height:1.05}
   .squadRow{margin-top:0;font-size:10.5px}
-  .maxBid{font-size:10px}
   .midCol{gap:4px}
   .feed{padding:3px 8px 4px}
   .feedHead{margin-bottom:1px}
@@ -315,9 +344,11 @@ input{font:inherit;color:var(--text)}
   .pname{font-size:clamp(19px,6vh,24px)}
   .playerCard{padding:4px 8px 5px}
   .badges{margin-top:2px}
-  .teamCard{padding:3px 6px}
+  .teamCard{padding:2px 6px}
+  .purseRow{margin-top:0}
   .purse{font-size:17px}
-  .maxBid{font-size:9.5px}
+  .maxRow{margin-top:0}
+  .maxBid{font-size:9.5px;line-height:1.05}
   .tName{font-size:11.5px}
   .squadRow{font-size:10px;margin-top:0}
   .price{font-size:clamp(27px,8vh,38px)}
@@ -332,6 +363,11 @@ input{font:inherit;color:var(--text)}
   .bidHint{height:16px;line-height:16px;font-size:11px}
   .bidArea{padding-bottom:calc(4px + env(safe-area-inset-bottom))}
   .lobbyCard,.doneCard{padding:5px 12px;gap:5px;justify-content:flex-start;overflow-y:auto}
+  .lobbyCard.identifying{padding:2px 12px;gap:3px}
+  .lobbyCard.identifying .idForm{gap:3px 10px}
+  .lobbyCard.identifying .idPicks{gap:3px}
+  .lobbyCard.identifying .idBtns{gap:2px}
+  .lobbyCard.identifying .idLabel{font-size:9px}
   .lobbyMark,.doneMark{display:none}
   .lobbyCard h2,.doneCard h2{font-size:19px}
   .lobbyCard p,.doneCard p{font-size:12.5px;line-height:1.25}
@@ -342,11 +378,12 @@ input{font:inherit;color:var(--text)}
   .idBtns{grid-area:btns}
   #idPreview{display:none}
   .awards{gap:3px}
-  .award{min-height:30px;padding:3px 8px}
+  .award{min-height:28px;padding:3px 7px}
   .award .awLabel{font-size:8.5px}
   .award .awMain{font-size:12px}
-  .doneBtns{flex-direction:row;flex-wrap:wrap;max-width:560px}
-  .doneBtns .primaryBtn,.doneBtns .outlineBtn{flex:1 1 150px;width:auto}
+  .doneCard{gap:4px}
+  .doneBtns{display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;max-width:760px}
+  .doneBtns .primaryBtn,.doneBtns .outlineBtn{flex:1 1 140px;width:auto;min-height:48px}
   .pickHead{padding-top:0}
   .pickHead h2{font-size:17px}
   .pickInfo{font-size:11.5px;margin-top:1px}
@@ -366,23 +403,26 @@ body.kbd .bidHint{height:15px;line-height:15px}
 /* ---- Player hub: full-screen player list, team dashboards and my squad (available in every phase) ---- */
 .hub{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;gap:6px;background:var(--bg);padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
 .hubTopRow{flex:none;display:flex;align-items:center;gap:6px;min-height:48px}
-.hubTabs{flex:1;min-width:0;display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:2px}
+.hubTabs{flex:1;min-width:0;display:flex;flex-wrap:nowrap;gap:3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:2px;scroll-snap-type:x proximity}
 .hubTabs::-webkit-scrollbar{display:none}
-.hubTab{flex:none;min-height:48px;min-width:52px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12.5px;font-weight:800;white-space:nowrap}
+.hubTab{flex:none;min-height:48px;min-width:48px;padding:0 4px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:11.5px;font-weight:800;white-space:nowrap;line-height:1;scroll-snap-align:start}
 .hubTab.on{background:var(--gold);border-color:var(--gold);color:#10241c}
 .hubClose{flex:none;width:48px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:#fff;font-size:17px;font-weight:900}
 .hubSearch{flex:none;height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:#fff;font-size:16px;outline:none}
 .hubSearch:focus{border-color:var(--gold)}
-.hubRoles{flex:none;display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:2px}
-.roleChip{flex:none;min-height:48px;min-width:56px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12px;font-weight:800}
+.hubRoles{flex:none;display:flex;flex-wrap:nowrap;gap:3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:2px;scroll-snap-type:x proximity}
+.roleChip{flex:none;min-height:48px;min-width:48px;padding:0 4px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:11.5px;font-weight:800;white-space:nowrap;line-height:1;scroll-snap-align:start}
 .roleChip.on{background:var(--green);border-color:var(--green);color:#07150f}
+.hubTabs.fadeL,.hubRoles.fadeL{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 26px);mask-image:linear-gradient(to right,transparent 0,#000 26px)}
+.hubTabs.fadeR,.hubRoles.fadeR{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 26px);mask-image:linear-gradient(to left,transparent 0,#000 26px)}
+.hubTabs.fadeL.fadeR,.hubRoles.fadeL.fadeR{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%)}
 .hubBody{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:5px}
 .hubEmpty{flex:none;margin:0;font-size:13px;color:var(--muted);text-align:center;padding:10px}
-.pRow{display:flex;flex-direction:column;gap:2px;padding:5px 9px;border-radius:10px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
-.pRowTop{display:flex;align-items:center;gap:7px;min-width:0}
-.pRow .pName{flex:1 1 auto;min-width:0;font-size:14px;font-weight:800;color:#fff;white-space:normal;overflow-wrap:anywhere}
+.pRow{flex:none;display:flex;flex-direction:column;gap:2px;min-height:64px;padding:5px 9px;border-radius:10px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.pRowTop{display:flex;align-items:center;gap:7px;min-width:0;flex:none}
+.pRow .pName{flex:1 1 auto;min-width:0;font-size:14px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pRole{flex:none;font-size:10.5px;font-weight:900;color:#0b241b;background:var(--rc,#9dc4b3);border-radius:6px;padding:3px 7px;white-space:nowrap}
-.pMeta{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;font-weight:700;color:var(--muted)}
+.pMeta{display:flex;align-items:center;gap:6px;min-width:0;flex:none;font-size:11.5px;font-weight:700;color:var(--muted)}
 .pMetaText{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pOwner{flex:none;max-width:100px;font-size:11px;font-weight:800;border-radius:6px;padding:3px 7px;background:rgba(157,196,179,.16);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pOwner.sold{background:rgba(46,224,139,.2)}
@@ -412,12 +452,731 @@ body.tightSheet #paneChat{gap:2px;padding-bottom:4px}
 body.tightSheet #paneChat .log{height:26px}
 .dashProg{font-size:11.5px;font-weight:800;color:#dceee5}
 .badge.wish{background:rgba(255,201,40,.18);color:var(--gold);border:1px solid var(--gold)}
+/* ---- PPL reskin + Telugu labels (system fonts only, no web fonts) ---- */
+.te{font-family:"Noto Sans Telugu","Gautami","Nirmala UI","Anandan","Tunga",system-ui,sans-serif}
+body{background:var(--bg);color:var(--cream)}
+#app{background:var(--bg)}
+.join{background:radial-gradient(circle at 50% 12%,#2b7a52 0,#1F5F3A 52%,#143d2a 100%)}
+.logo{color:var(--gold)}
+.joinCard h1{color:var(--cream)}
+.joinCard p{color:var(--cream);opacity:.9}
+.joinCard input,.teamInput,.chatForm input,.hubSearch{background:#123523;border-color:var(--line);color:var(--cream)}
+.topbar{display:block;min-height:0;padding:0;background:var(--green);border-bottom:0}
+.topbarRow{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 calc(4px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left))}
+.brandWrap{display:flex;align-items:center;gap:7px;min-width:0}
+.brand{font-size:20px;font-weight:900;letter-spacing:1.4px;color:var(--gold);line-height:1;flex:none}
+.brandBi{display:flex;flex-direction:column;line-height:1.02;align-items:center;flex:none}
+.brandBi .te{font-size:9.5px;font-weight:800;color:var(--gold)}
+.brandBi .en{font-size:7px;font-weight:800;letter-spacing:.4px;color:var(--cream);text-transform:uppercase;opacity:.9}
+.roundInfo{font-size:10.5px;color:var(--cream);opacity:.9}
+.toranaRow{position:relative;height:20px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#174a30;border-bottom:1px solid var(--gold)}
+.toranaSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+.tagline{position:relative;z-index:1;font-size:10px;line-height:1;font-weight:800;color:var(--cream);text-shadow:0 1px 2px rgba(0,0,0,.55);white-space:nowrap}
+.conn{color:#b9f0d1}
+.conn.off{color:var(--gold)}
+.hdrBtn{color:var(--cream);border-color:#7fbf99}
+.hdrBtn.gold{border-color:var(--gold);color:var(--gold)}
+.hdrBtn.danger{border-color:#e06a60;color:#ffb3ab}
+.iconBtn{color:var(--cream);border-color:var(--line);background:rgba(0,0,0,.12)}
+.hdrBtn:active,.iconBtn:active,.outlineBtn:active{background:#286445}
+.primaryBtn,.bidBtn,.sendBtn{background:var(--gold);color:#1b1500}
+.bidBtn:disabled{background:#1b4a33;color:#d5e8dc;border:1px solid var(--line)}
+.stage{background:transparent}
+.teamCard{background:linear-gradient(135deg,var(--tint),rgba(22,69,47,.95) 72%);border-color:var(--line)}
+.teamCard.me{background:linear-gradient(135deg,var(--tint2),#1a5036 78%)}
+.tName,.pname,.lobbyCard h2,.doneCard h2{color:var(--cream)}
+.youTag{background:var(--gold);color:#1b1500}
+.offTag,.lead.bad,.bidHint.bad{color:var(--redText)}
+.lead.good,.bidHint.good{color:var(--good)}
+.purse,.price{color:var(--gold)}
+.playerCard{background:linear-gradient(135deg,var(--rc-tint),#16452f 58%);border-color:var(--line)}
+.playerCard.star{border-color:var(--gold);box-shadow:0 0 0 1px rgba(242,183,5,.25),0 0 18px rgba(242,183,5,.16)}
+.badge{background:#235b40;color:var(--gold)}
+.badge.base{background:#1e5038;color:var(--cream)}
+.badge.local{background:#1a4a34;color:var(--cream)}
+.pricePanel{background:#143d2a;border-color:var(--line)}
+.ringTrack{stroke:#0f2f20}
+.clock{color:var(--cream)}
+.lead{color:var(--cream)}
+#call{color:var(--gold)}
+.pricePanel.twice #call{color:var(--redText)}
+.pricePanel.count .ringArc{stroke:var(--gold)}
+.pricePanel.twice .ringArc{stroke:var(--red)}
+.pricePanel.twice .clock{color:var(--redText)}
+.lead.bad{color:var(--redText)}
+.feed{background:#123523;border-color:var(--line);color:var(--cream)}
+.feed:active{background:#1e5038}
+.feedHead{color:var(--cream);opacity:.78}
+.feedOpen{color:var(--gold)}
+.feedLine b{color:var(--gold)}
+.outlineBtn{color:var(--cream);border-color:#7fbf99}
+.outlineBtn.gold{border-color:var(--gold);color:var(--gold)}
+.outlineBtn.danger{border-color:#e06a60;color:#ffb3ab}
+.reactBtn{border-color:var(--line);background:#123523}
+.reactBtn:active{background:#1e5038}
+.pauseConfirm{background:#123523;border-color:var(--gold)}
+.pauseConfirm .hdrBtn{background:#123523}
+.lobbyCard p,.doneCard p{color:var(--cream);opacity:.88}
+.award{background:linear-gradient(90deg,rgba(242,183,5,.14),#123523);border-color:var(--line)}
+.award .awLabel{color:var(--cream);opacity:.78}
+.award .awMain{color:var(--cream)}
+.award .awMain i{color:var(--gold)}
+.idPreview{background:linear-gradient(135deg,var(--tint,rgba(31,95,58,.35)),#123523);color:var(--cream)}
+.idLabel{color:var(--cream);opacity:.8}
+.swatch{box-shadow:inset 0 0 0 2px #123523}
+.swatch[aria-pressed=true]{box-shadow:inset 0 0 0 2px #123523,0 0 0 2px var(--gold)}
+.emojiBtn{border-color:var(--line);background:#123523}
+.emojiBtn[aria-pressed=true]{border-color:var(--gold);background:#235b40;box-shadow:0 0 0 1px var(--gold)}
+.ghostBtn{color:var(--cream);opacity:.88}
+.pickBtn{background:var(--panel);border-color:var(--line);color:var(--cream)}
+.pickInfo,.pickTimer,.muted{color:var(--cream)}
+.pickTimer{color:var(--gold)}
+.sheet{background:#143d2a;border-top-color:var(--line)}
+.sheetGrip:after{background:#4d8f6c}
+.dock{background:#123523;border-top-color:var(--line)}
+.tab{color:var(--cream)}
+.tab[aria-selected=true]{color:var(--gold);border-bottom-color:var(--gold)}
+.tabCount{background:#235b40;color:var(--cream)}
+.chatDot{width:auto;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--red);color:var(--cream);font-size:9.5px;font-weight:900;line-height:17px;text-align:center}
+.chatDot[hidden]{display:none}
+.box{background:linear-gradient(135deg,var(--tint),rgba(29,84,57,.95) 60%);border-color:var(--line)}
+.squadHead{color:var(--cream)}
+.roleGroup{color:var(--gold)}
+.squadLine{color:var(--cream)}
+.squadLine span:last-child{color:var(--gold)}
+.unsoldRow{color:var(--cream);border-bottom-color:var(--line)}
+.unsoldRow span{color:var(--cream);opacity:.78}
+.hub{background:var(--bg)}
+.hubTab{border-color:var(--line);background:var(--panel);color:var(--cream)}
+.hubTab.on{background:var(--gold);border-color:var(--gold);color:#1b1500}
+.hubClose{background:var(--panel);border-color:var(--line);color:var(--cream)}
+.roleChip{border-color:var(--line);color:var(--cream)}
+.roleChip.on{background:var(--gold);border-color:var(--gold);color:#1b1500}
+.pRow{background:var(--panel);border-color:var(--line)}
+.pRow .pName{color:var(--cream)}
+.pOwner.sold{background:rgba(31,95,58,.55)}
+.pOwner.unsold{background:rgba(255,248,231,.12);color:var(--cream)}
+.dashCard{background:var(--panel);border-color:var(--line)}
+.dashName{color:var(--cream)}
+.dashRow{color:var(--cream);opacity:.9}
+.slotLine{background:var(--panel);border-color:var(--line);color:var(--cream)}
+.hubSection,.hubRoleHead{color:var(--gold)}
+.dashProg{color:var(--cream)}
+.pMeta{color:var(--cream);opacity:.82}
+/* bilingual labels: Telugu on top, English beneath */
+.bi{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.02;gap:1px}
+.bi .te{font-size:10px;font-weight:800;white-space:nowrap}
+.bi .en{font-size:8px;font-weight:800;letter-spacing:.2px;opacity:.9;white-space:nowrap}
+.tab .bi .te{font-size:9.5px}
+.hubTab .bi .te{font-size:9.5px}
+.hubTab .bi .en{font-size:7.5px}
+/* Fair captain queue */
+.queuePanel{width:100%;max-width:320px;text-align:left;background:rgba(14,41,28,.58);border:1px solid var(--line);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;flex:none}
+.queueHead{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--gold);font-weight:900}
+.queueList{display:flex;flex-direction:column;gap:3px;max-height:88px;overflow-y:auto}
+.queueRow{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--cream);line-height:1.25}
+.queueRow .qPos{color:var(--gold);font-weight:900;flex:none;min-width:20px}
+.queueRow .qName{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qTag{font-size:8.5px;font-weight:900;border-radius:999px;padding:1px 5px;background:var(--gold);color:#1b1500;flex:none;white-space:nowrap}
+.qTag.skip{background:rgba(255,248,231,.14);color:var(--cream)}
+.qTag.off{background:rgba(255,248,231,.12);color:var(--cream);opacity:.8}
+.queueOffer{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:1px}
+.queueOffer .outlineBtn,.queueOffer .primaryBtn{min-height:44px;height:44px;width:auto;margin:0;padding:0 11px;font-size:11.5px;border-radius:9px}
+.queueHint{font-size:11px;color:var(--cream);opacity:.88;line-height:1.3}
+.lobbyCard.identifying .queuePanel{display:none}
+.lobbyCard,.doneCard{gap:6px}
+/* Frozen results */
+.newLobbyBanner{width:100%;max-width:320px;display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 8px;border-radius:999px;background:var(--gold);color:#1b1500;font-size:12px;font-weight:900;border:1px solid #1b1500;flex:none}
+.newLobbyBanner button{min-height:36px;height:36px;padding:0 13px;border-radius:999px;border:0;background:var(--red);color:var(--cream);font-size:12px;font-weight:900;margin:0;width:auto}
+.lastTag{align-self:center;font-size:10.5px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:var(--gold);border:1px solid var(--gold);border-radius:999px;padding:2px 9px}
+/* Presence: seat state pills, take-over/leave banners, reconnecting bar, missed-players summary */
+.tState{font-size:8.5px;font-weight:800;border-radius:999px;padding:1px 6px;background:rgba(255,248,231,.14);color:var(--cream);white-space:nowrap}
+.tState.away{background:rgba(242,183,5,.24);color:var(--gold)}
+.tState.open{background:rgba(179,38,30,.32);color:#ffd7d3}
+.seatBanner,.missedBanner,.reconnectBanner{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:5px 9px;border-radius:10px;font-size:11.5px;font-weight:800;flex:none;line-height:1.25}
+.seatBanner{background:rgba(242,183,5,.16);border:1px solid var(--gold);color:var(--cream)}
+.missedBanner{background:rgba(56,189,248,.16);border:1px solid #38bdf8;color:var(--cream)}
+.reconnectBanner{background:rgba(179,38,30,.82);color:var(--cream);border-radius:0;justify-content:center}
+.seatBanner button,.missedBanner button{margin:0;min-height:32px;height:32px;padding:0 10px;border-radius:8px;font-size:11px;font-weight:900;width:auto}
+.seatBanner .primaryBtn{background:var(--gold);color:#1b1500}
+.seatBanner .outlineBtn{color:var(--cream);border-color:var(--cream)}
+.watchRow{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--cream);padding:3px 0;border-bottom:1px solid var(--line)}
+.watchRow .dot{width:8px;height:8px;border-radius:50%;background:#9fe3bd;flex:none}
+.watchRow .dot.away{background:var(--gold)}
+.watchRow .dot.open{background:var(--red)}
+.watchRow .wName{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watchRow button{margin:0;min-height:48px;height:48px;padding:0 12px;border-radius:10px;font-size:12px;width:auto}
+.watchHead{font-size:9.5px;font-weight:900;letter-spacing:.4px;text-transform:uppercase;color:var(--gold);margin-top:2px}
+.squadCtrl{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.squadCtrl button{min-height:48px;height:48px;padding:0 12px;border-radius:10px;font-size:12px;width:auto;margin:0}
+.squadHead .tState{margin-left:auto}
+.sysStrip.offline{color:#ffd7d3;border-color:rgba(179,38,30,.6);background:rgba(179,38,30,.18)}
+.sysStrip.returned{color:#bff0d5;border-color:rgba(159,227,189,.6)}
+.sysStrip.paused{color:var(--gold);border-color:rgba(242,183,5,.6)}
+.sysStrip.resumed{color:#bff0d5;border-color:rgba(159,227,189,.6)}
+.sysStrip.takeover{color:var(--gold);border-color:rgba(242,183,5,.7)}
+.topBuys{width:100%;max-width:310px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;font-size:11px;color:var(--cream)}
+.topBuys .tbTitle{font-size:9.5px;font-weight:900;letter-spacing:.4px;text-transform:uppercase;color:var(--gold)}
+.tbChip{background:rgba(255,248,231,.1);border:1px solid var(--line);border-radius:999px;padding:2px 7px;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.doneBtns{width:100%;max-width:320px;display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:stretch}
+.doneBtns .primaryBtn,.doneBtns .outlineBtn{width:100%;min-height:48px;margin:0;font-size:12px;padding:0 6px}
+.doneBtns #shareSummaryBtn{grid-column:1/-1}
+.doneBtns #sharePosterBtn{grid-column:1/-1}
+.doneCard{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.doneCard p{font-size:12.5px;line-height:1.3}
+/* Chat: bottom-filled bubbles, pinned input, thin system strips */
+#paneChat.active{display:flex;flex-direction:column;gap:0;overflow:hidden;padding:2px 10px 8px}
+.log{flex:1 1 auto;height:auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding:6px 2px 6px 0}
+.log>:first-child{margin-top:auto}
+.logLine{flex:none;min-height:0;max-width:88%;display:flex;flex-direction:column;gap:2px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:12.5px;line-height:1.3;color:var(--cream)}
+.logLine.theirs{align-self:flex-start;align-items:flex-start}
+.logLine.mine{align-self:flex-end;align-items:flex-end}
+.chatMeta{display:flex;align-items:center;gap:5px;font-size:9px;line-height:1.05;color:rgba(255,248,231,.72);max-width:100%}
+.chatMeta b{font-weight:800;color:rgba(255,248,231,.85)}
+.chatBubble{font-size:12.5px;line-height:1.3;padding:5px 9px;border-radius:12px;background:var(--cream);color:#143523;border-bottom-left-radius:3px;overflow-wrap:anywhere;white-space:pre-wrap}
+.logLine.mine .chatBubble{background:var(--gold);color:#1b1500;border-bottom-left-radius:12px;border-bottom-right-radius:3px}
+.logLine.mine .chatMeta{justify-content:flex-end}
+.logLine.reactLine{align-self:flex-start;max-width:88%;background:rgba(255,248,231,.09);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:11px;white-space:normal}
+.logLine.reactLine b{color:var(--gold)}
+.sysStrip{flex:none;align-self:center;max-width:95%;text-align:center;font-size:9.5px;font-weight:800;letter-spacing:.25px;line-height:1.25;padding:2px 9px;border-radius:999px;background:rgba(255,248,231,.11);color:var(--cream);border:1px solid rgba(255,248,231,.16);white-space:normal;overflow-wrap:anywhere}
+.sysStrip.sold{color:var(--gold);border-color:rgba(242,183,5,.6)}
+.sysStrip.unsold{color:#ffd7d3;border-color:rgba(179,38,30,.75);background:rgba(179,38,30,.25)}
+.sysStrip.info{color:var(--cream);opacity:.9}
+.chatForm{display:flex;gap:6px;flex:none;padding-top:4px}
+.chatForm input{flex:1;min-width:0;height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#123523;color:var(--cream);font-size:16px;outline:none}
+.chatForm input:focus{border-color:var(--gold)}
+.logEmpty{font-size:12px;color:var(--cream);opacity:.8;padding:6px 0;text-align:center}
+body.kbd #paneChat{gap:0;padding-bottom:4px}
+body.kbd #paneChat .log{height:auto;min-height:0}
+body.tightSheet #paneChat .log{height:auto;min-height:0}
+/* SOLD / UNSOLD: compact top banner, never covers Bid, fades ~1.2s after showing */
+#soldFx,#unsoldFx{position:fixed;left:0;right:0;top:calc(72px + env(safe-area-inset-top));bottom:auto;margin:0 auto;width:min(312px,calc(100vw - 16px));height:auto;max-height:none;padding:0;display:flex;align-items:flex-start;justify-content:center;background:transparent;pointer-events:none;z-index:50;opacity:1;transition:opacity .32s ease,transform .32s ease}
+#unsoldFx{background:transparent}
+#soldFx[hidden],#unsoldFx[hidden]{display:none}
+#soldFx.fade,#unsoldFx.fade{opacity:0;transform:translateY(-5px)}
+#soldFx .confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0}
+#soldFx,.soldbox{--tc:#F2B705}
+.soldbox{position:relative;z-index:1;text-align:left;transform:none;display:flex;align-items:center;gap:8px;max-width:100%;padding:7px 11px;border-radius:14px;background:rgba(18,42,29,.97);border:2px solid var(--tc,#F2B705);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.soldTxt{display:flex;flex-direction:column;min-width:0;flex:1}
+.hammer{left:-2px;top:-20px;font-size:28px;line-height:1}
+.stamp{display:inline-block;flex:none;font-size:24px;font-weight:900;letter-spacing:1px;color:var(--gold);border:3px solid var(--gold);border-radius:9px;padding:1px 8px;background:rgba(13,37,25,.92);text-shadow:none;box-shadow:none;line-height:1.1}
+.stamp.grey{color:#aab8b2;border-color:#788781;background:rgba(19,25,23,.94);font-size:21px;letter-spacing:.8px;padding:2px 8px}
+.soldname{font-size:14px;font-weight:800;margin:0;color:var(--cream);text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.soldmeta{font-size:11px;font-weight:700;margin:1px 0 0;color:var(--tc,#F2B705);text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#unsoldFx .soldname{color:var(--cream)}
+#unsoldFx .soldmeta{color:var(--cream);opacity:.8}
+#soldFx.show,#unsoldFx.show{animation:none}
+#soldFx.show .soldbox{animation:boxHit .4s ease-out .12s both}
+#unsoldFx.show .soldbox{animation:stampIn .36s cubic-bezier(.2,1.4,.4,1) both}
+#soldFx.show .hammer{animation:hammerStrike .5s cubic-bezier(.3,.7,.4,1) both}
+#soldFx.show .stamp{animation:stampIn .45s cubic-bezier(.2,1.6,.4,1) .12s both}
+#unsoldFx.show .stamp{animation:stampIn .36s cubic-bezier(.2,1.4,.4,1) both}
+@media (max-width:340px){.brand{font-size:18px}.tagline{font-size:9px}.roundInfo{font-size:9.5px}.bi .te{font-size:8.8px}.tab .bi .te{font-size:8.6px}.doneBtns .primaryBtn,.doneBtns .outlineBtn{font-size:11px;min-height:44px}}
+@media (max-height:700px) and (orientation:portrait){.doneCard{justify-content:flex-start;gap:4px;padding-top:4px}.doneCard h2{font-size:20px}.doneMark{display:none}.topBuys{font-size:10px}.doneBtns .primaryBtn,.doneBtns .outlineBtn{min-height:48px}}
+/* Landscape / very short: the frozen-results card lays its actions in a single wrapped row so it never
+   needs to scroll (the later PPL override sets the portrait grid, so this rule must come last). */
+@media (max-height:480px){
+  .doneCard{gap:4px;padding:4px 12px}
+  .doneCard h2{font-size:18px}
+  .doneCard p{font-size:12px;line-height:1.2}
+  .doneBtns{display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;max-width:760px}
+  .doneBtns .primaryBtn,.doneBtns .outlineBtn{flex:1 1 140px;width:auto;min-height:48px;font-size:11.5px;padding:0 6px}
+  .awards{gap:2px}
+  .award{min-height:26px;padding:2px 7px}
+  .award .awMain{font-size:11.5px}
+  .topBuys{font-size:10px}
+}
+/* ================= Design system pass (system fonts only) ================= */
+:root{--green:#1F5F3A;--deep:#174A2D;--ivory:#FFF8E7;--gold:#F2B705;--kumkuma:#B3261E;--away:#9aa8a1}
+body{background:var(--green);color:var(--ivory);font-size:14px}
+.te{line-height:1.5}
+/* --- Header: PPL + round chip, a thin round line, then tagline + torana --- */
+.topbar{background:var(--deep)}
+.topbarRow{min-height:48px}
+.brand{font-size:20px;color:var(--gold)}
+.brandBi{flex-direction:row;align-items:center;gap:4px;background:rgba(255,248,231,.12);border:1px solid var(--line);border-radius:999px;padding:1px 8px;line-height:1.2}
+.brandBi .te{font-size:12px}
+.brandBi .en{font-size:12px;text-transform:none;opacity:.85}
+.roundRow{display:flex;justify-content:center;align-items:center;min-height:18px;padding:1px 10px;background:var(--deep);border-bottom:1px solid rgba(242,183,5,.28)}
+.roundRow .roundInfo{font-size:12px;line-height:1.2;color:var(--ivory);opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.toranaRow{height:18px;background:var(--deep)}
+.tagline{font-size:13px;padding:8px 0;line-height:1.2}
+/* --- Type scale: nothing under 12px --- */
+.conn,.roundInfo,.youTag,.offTag,.badge,.maxBid,.squadRow,.fact dt,.feedHead,.feedLine,.feedEmpty,.award .awLabel,.pickInfo,.pickBtn span,.idLabel,.logLine,.logEmpty,.sysStrip,.tState,.qTag,.watchHead,.watchRow,.tbChip,.lastTag,.pcnt,.pauseConfirm>span,.outlineBtn,.ghostBtn,.hdrBtn,.sendBtn,.topBuys,.tabCount{font-size:12px}
+.pname{font-size:20px}
+.price{font-size:40px}
+.lead{font-size:13px}
+.clock{font-size:18px}
+.purse{font-size:24px}
+.chatBubble{font-size:14px}
+.fact dd{font-size:12px}
+/* --- Targets --- */
+.iconBtn{width:48px;height:48px;min-width:48px;min-height:48px}
+#pauseBtn{width:auto;min-width:48px;padding:0 12px;font-size:12px;font-weight:800}
+.bidBtn{height:64px;min-height:64px;font-size:22px;font-weight:800;border-radius:16px;width:100%}
+.primaryBtn{min-height:48px}
+.tabs{height:56px}
+.tab{min-height:56px}
+.tab .bi .te,.hubTab .bi .te{font-size:14px}
+.tab .bi .en,.hubTab .bi .en{font-size:12px}
+/* --- Leading team card = gold border; away = muted grey --- */
+/* Leading (either captain) = gold border; away = muted grey pill. */
+.teamCard.lead,.teamCard.oppLead{border-color:var(--gold);border-left-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold),0 0 12px rgba(242,183,5,.2)}
+.tState.away,.offTag{color:var(--away)}
+.tState.away{background:rgba(154,168,161,.2);color:#e4e9e6}
+.offTag{background:none}
+.youTag{background:var(--gold);color:#10241c;font-size:12px}
+/* --- Danger: kumkuma only as a solid pill with ivory text, never text on green --- */
+.bidHint{height:auto;min-height:18px;line-height:18px}
+.bidHint.bad{display:inline-block;background:var(--kumkuma);color:var(--ivory);border-radius:999px;padding:0 10px}
+.bidHint.good,.bidHint.warn{color:#ffe08a}
+.lead.good{color:var(--gold)}
+.lead.bad{color:var(--ivory)}
+.hdrBtn.danger,.outlineBtn.danger{background:var(--kumkuma);border-color:var(--kumkuma);color:var(--ivory)}
+.sysStrip.unsold{background:var(--kumkuma);border-color:var(--kumkuma);color:var(--ivory)}
+/* --- Panels: room for the last control above the tabs + explicit confirm rows --- */
+.pane{padding-bottom:16px}
+#paneSquads{padding-bottom:18px}
+.confirmRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;background:rgba(23,74,45,.65);border:1px solid var(--gold);border-radius:10px;padding:6px 8px;margin-top:4px}
+.confirmRow b{font-size:12px;font-weight:800;color:var(--ivory)}
+.confirmRow button{min-height:48px;height:48px;padding:0 12px;width:auto;font-size:12px;font-weight:800;border-radius:10px;margin:0}
+/* --- SOLD / UNSOLD strip is placed over the player card (JS sets top) --- */
+#soldFx,#unsoldFx{top:0}
+/* ================= VPL identity: traditional Telugu village cricket ================= */
+/* Logo: torana arch + cricket ball + stumps */
+.logo{display:flex;flex-direction:column;align-items:center;gap:2px;text-shadow:none}
+.logo .joinMark{width:min(62vw,208px);height:auto;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+.logoText{font-size:52px;font-weight:900;letter-spacing:7px;line-height:1;color:var(--gold);text-shadow:0 3px 0 rgba(0,0,0,.35),0 0 20px rgba(242,183,5,.22)}
+.joinCard{position:relative;z-index:1}
+.joinCard h1{font-size:20px;letter-spacing:.4px}
+.joinCard .tagline.te{font-size:15px;color:var(--ivory);opacity:1;margin:1px 0 3px}
+.joinCard p{color:#e9f4ed;opacity:.95}
+.join{background:radial-gradient(120% 85% at 50% 6%,#2b7a52 0,#1F5F3A 46%,#123726 100%)}
+.join:before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(242,183,5,.05) 0 1px,transparent 1px 22px);opacity:.55}
+/* Header identity */
+.brand{display:inline-flex;align-items:center;gap:7px;font-size:20px;font-weight:900;letter-spacing:1.6px}
+.brandMark{width:24px;height:24px;flex:none}
+.brandWord{letter-spacing:1.6px}
+.brandBi{background:rgba(242,183,5,.14);border-color:rgba(242,183,5,.45)}
+.brandBi .te{color:var(--gold)}
+.brandBi .en{color:var(--ivory)}
+/* Team cards + player card: softer radius, hairline gold edge, gentle surface */
+.teamCard{border-radius:14px;border-color:rgba(242,183,5,.18);background:linear-gradient(140deg,var(--tint),var(--deep) 72%)}
+.teamCard.me{background:linear-gradient(140deg,var(--tint2),#123a2a 74%)}
+.teamCard.lead,.teamCard.oppLead{border-color:var(--gold);background:linear-gradient(140deg,var(--tint2),#14402d 74%)}
+.tEmoji{background:rgba(255,248,231,.14);color:var(--ivory)}
+.tName{letter-spacing:.2px}
+.tName.long{font-size:11.5px}
+.purse{text-shadow:0 1px 0 rgba(0,0,0,.3)}
+.playerCard{border-radius:14px;border-color:rgba(242,183,5,.16);box-shadow:inset 0 1px 0 rgba(255,248,231,.06)}
+.avatar{border-radius:16px}
+.pname{letter-spacing:.2px}
+.badge{border-radius:8px}
+/* Live bidding area */
+.pricePanel{border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,248,231,.05)}
+.bidBtn{background:linear-gradient(180deg,#ffd34d,#F2B705 60%,#d99f00);color:#2a1c00;letter-spacing:.6px;box-shadow:0 5px 0 #a97700,0 9px 20px rgba(0,0,0,.32)}
+.bidBtn:active:not(:disabled){box-shadow:0 2px 0 #a97700,0 5px 12px rgba(0,0,0,.3);transform:translateY(3px)}
+.bidBtn:disabled{background:#1b4a33;color:#cfe0d7;box-shadow:none;border:1px solid rgba(242,183,5,.25)}
+.bidHint{letter-spacing:.2px}
+/* Bottom navigation */
+.dock{border-top-color:rgba(242,183,5,.35);background:linear-gradient(180deg,#123a29,#0f2f21)}
+.tab[aria-selected=true]{background:linear-gradient(180deg,rgba(242,183,5,.16),transparent);border-bottom-color:var(--gold)}
+.tabCount{background:rgba(242,183,5,.22);color:var(--ivory)}
+.chatDot{box-shadow:0 0 0 2px #0f2f21}
+/* Auction completion */
+.doneCard h2{letter-spacing:.3px}
+.doneMark{filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+.award{border-radius:12px;background:linear-gradient(90deg,rgba(242,183,5,.12),rgba(23,74,45,.85))}
+.tbChip{background:rgba(255,248,231,.1);border-color:rgba(242,183,5,.3)}
+/* ============================================================================
+   Responsive system (authoritative)
+   Tokens, fluid type, consistent spacing/radii/heights and overflow guards.
+   Design targets: 320px minimum width; no overlap/clipping; auction info + Bid
+   always visible. Sits before the landscape media so short-landscape still wins.
+   ============================================================================ */
+:root{
+  /* Typography: Inter for UI, Noto Sans Telugu for Telugu (system fallbacks) */
+  --font-ui:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-te:"Noto Sans Telugu",Inter,system-ui,sans-serif;
+  --fs-2xs:11px; --fs-xs:12px; --fs-sm:13px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px; --fs-2xl:24px;
+  --fw-regular:400; --fw-medium:500; --fw-semibold:600; --fw-bold:700; --fw-black:800;
+  --lh-tight:1.2; --lh-normal:1.42; --lh-te:1.55;
+  /* Spacing / shape / surface scale */
+  --r-sm:8px; --r-md:10px; --r-lg:14px; --pill:999px;
+  --sp-1:4px; --sp-2:6px; --sp-3:8px; --sp-4:12px; --sp-5:16px;
+  --tap:48px; --bid-h:64px;
+  --surface:#16402b; --surface-2:#1a4c34;
+  --hairline:rgba(255,248,231,.13); --hairline-gold:rgba(242,183,5,.45);
+  --shadow-1:0 1px 2px rgba(0,0,0,.22);
+}
+html,body{font-family:var(--font-ui);font-weight:var(--fw-regular);letter-spacing:.1px}
+.te{font-family:var(--font-te);line-height:var(--lh-te)}
+/* Design v2: calmer surfaces, fewer heavy borders/weights, clearer hierarchy. */
+/* One thin hairline per card instead of stacked accents; colour carries the team identity. */
+.teamCard{background:var(--surface);border:1px solid var(--hairline);border-left:3px solid var(--tc);border-radius:var(--r-lg);box-shadow:none}
+.teamCard.me{background:var(--surface-2)}
+.teamCard.lead,.teamCard.oppLead{border-color:var(--gold);border-left-color:var(--gold);background:rgba(242,183,5,.1);box-shadow:none}
+.playerCard{background:var(--surface);border:1px solid var(--hairline);box-shadow:var(--shadow-1)}
+/* STAR keeps a slightly stronger gold outline without changing the card height (padding absorbs the border). */
+.playerCard.star{border:2px solid var(--gold);padding:5px 8px 6px;box-shadow:none}
+.pricePanel{background:rgba(0,0,0,.16);border:1px solid var(--hairline);border-left:3px solid var(--lead);box-shadow:none}
+.box,.dashCard,.pRow,.slotLine,.award{background:var(--surface);border:1px solid var(--hairline);box-shadow:none}
+/* Hierarchy by size/weight, not by shouting: numbers bold, labels medium, meta regular. */
+.brand,.logoText,.price,.purse,.clock,.pname{font-weight:var(--fw-bold)}
+.lobbyCard h2,.doneCard h2{font-weight:var(--fw-bold);letter-spacing:.2px}
+.tName,.dashName,.pName,.squadHead b{font-weight:var(--fw-semibold)}
+.bidBtn{font-weight:var(--fw-bold)}
+.tab,.hubTab,.roleChip,.outlineBtn,.primaryBtn,.hdrBtn,.iconBtn,.sendBtn,.shareBtn,.ghostBtn,.pickBtn,.badge,.qTag,.tabCount,.queueHead,.hubSection,.award .awLabel,.fact dt,.idLabel{font-weight:var(--fw-semibold)}
+.award .awMain,.squadLine,.unsoldRow,.dashRow,.slotLine,.pMeta,.chatMeta b{font-weight:var(--fw-medium)}
+.fact dd,.lobbyCard p,.doneCard p{font-weight:var(--fw-regular)}
+.headline{font-weight:var(--fw-bold)}
+/* Quieter badges: tinted pills, no borders competing for attention. */
+.badge{background:rgba(255,248,231,.1);color:var(--ivory);border:0;border-radius:var(--pill);line-height:1.5}
+.badge.role{background:rgba(255,248,231,.13);color:var(--ivory)}
+.badge.base,.badge.local{background:transparent;color:rgba(255,248,231,.72);padding-left:2px}
+.badge.foreign{background:rgba(147,197,253,.16);color:#cfe8ff;border:0}
+.badge.starBadge{background:var(--gold);color:#2a1c00}
+.badge.wish{background:rgba(242,183,5,.16);color:var(--gold);border:0}
+.tState{background:rgba(255,248,231,.12);color:var(--ivory);font-weight:var(--fw-semibold)}
+.tState.away{background:rgba(154,168,161,.2);color:#e4e9e6}
+.youTag{background:var(--gold);color:#2a1c00;font-weight:var(--fw-bold);border-radius:var(--pill)}
+/* Reactions + chat: lighter chrome, content first. */
+.reactBtn{background:transparent;border:1px solid var(--hairline);border-radius:var(--r-md)}
+.reactBtn:active{background:var(--surface-2)}
+.feed{background:#123726;border:1px solid var(--hairline);border-radius:var(--r-md)}
+.chatBubble{background:rgba(0,0,0,.24);color:var(--ivory);border:1px solid var(--hairline)}
+.logLine.mine .chatBubble{background:var(--gold);color:#2a1c00;border-color:transparent}
+.chatMeta b{color:rgba(255,248,231,.85)}
+/* Header + bottom nav: flat and quiet so the auction content leads. */
+.topbar{background:transparent;border-bottom:0}
+.roundRow{border-bottom:1px solid var(--hairline);background:transparent}
+.dock{background:#0e2c1e;border-top:1px solid var(--hairline)}
+.tab[aria-selected=true]{background:transparent;border-bottom-color:var(--gold)}
+.tabCount{background:rgba(255,248,231,.14);color:var(--ivory)}
+.chatDot{background:var(--kumkuma);box-shadow:0 0 0 2px #0e2c1e}
+/* Results: fewer boxes, tidy rows. */
+.award .awLabel{color:rgba(255,248,231,.7);letter-spacing:.35px}
+.doneBtns .primaryBtn{background:var(--gold);color:#2a1c00}
+/* Sticky safety: pinned dock / chat input never cover the last line of scrollable content. */
+.pane{padding-bottom:var(--sp-5)}
+.log{padding-bottom:var(--sp-3)}
+.sheetBody{scroll-padding-bottom:var(--tap)}
+/* 1. Fluid, hierarchy-driven typography (clamp = no oversized text on 320px) */
+.logoText{font-size:clamp(40px,14vw,52px)}
+.joinCard h1{font-size:clamp(17px,5vw,20px)}
+.joinCard .tagline.te{font-size:clamp(13px,4vw,15px)}
+.lobbyCard h2,.doneCard h2{font-size:clamp(18px,5.4vw,24px)}
+.pname{font-size:clamp(20px,5.6vw,22px)}
+.price{font-size:clamp(30px,10.5vw,40px)}
+.purse{font-size:clamp(20px,6.8vw,24px)}
+.clock{font-size:clamp(16px,4.6vw,18px)}
+.bi .te{font-size:clamp(12px,3.7vw,14px)}
+.bi .en{font-size:12px}
+.brandBi .te,.brandBi .en{font-size:12px}
+.te{line-height:1.45}
+.joinCard p,.lobbyCard p,.doneCard p{font-size:var(--fs-body);line-height:1.45}
+/* 2. Consistent component chrome (radii, target heights) */
+.teamCard,.playerCard,.pricePanel,.box,.dashCard,.pRow,.slotLine,.award,.queuePanel,.idPreview,.idForm .teamInput{border-radius:var(--r-lg)}
+.pickBtn,.shareBtn{border-radius:var(--r-md)}
+.primaryBtn,.outlineBtn,.ghostBtn,.hdrBtn,.sendBtn,.idSubmit,.squadCtrl button,.watchRow button,.confirmRow button{border-radius:var(--r-md);min-height:var(--tap)}
+.teamInput,.chatForm input,.hubSearch,.joinCard input{height:var(--tap);min-height:var(--tap);font-size:16px;border-radius:var(--r-md)}
+.iconBtn{border-radius:var(--r-md)}
+.installBtn{min-height:var(--tap)}
+.bidBtn{height:var(--bid-h);min-height:var(--bid-h);font-size:clamp(19px,5.6vw,22px);font-weight:800;border-radius:var(--r-lg);letter-spacing:.3px}
+/* 3. Bottom navigation: equal, compact, aligned, never clipped */
+.tabs{height:56px}
+.tab{flex:1 1 0;min-width:0;min-height:56px;padding:0 4px;gap:3px;line-height:1.1}
+/* Bilingual labels: Telugu wraps on its own line-height instead of clipping (no ellipsis mid-glyph). */
+.bi{line-height:1.35;min-width:0;max-width:100%}
+.bi .te,.bi .en{white-space:normal;overflow-wrap:anywhere;text-align:center;max-width:100%;line-height:1.35}
+.tab .bi .te{font-size:clamp(12px,3.6vw,14px)}
+.tab .tabCount,.tab .chatDot{flex:none;align-self:center}
+/* 4. Overflow guards: nothing overlaps, long text truncates or wraps cleanly */
+.brandWrap{min-width:0;overflow:hidden}
+.brand{flex:none}
+.brandWord{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topActions{flex:none;min-width:0}
+#conn{flex:0 1 auto;min-width:0;max-width:24vw;overflow:hidden;text-overflow:ellipsis}
+.purseRow{flex-wrap:wrap;row-gap:2px;min-width:0}
+.purse{flex:none}
+.tState{max-width:100%;overflow:hidden;text-overflow:ellipsis;flex:none}
+.tName,.teamName,.squadRow span,.maxBid,.pName,.pOwner,.dashName,.hubRoleHead,.roleGroup,.unsoldRow b,.squadLine span:first-child,.slotLine span:first-child,.dashRow span,.queueRow .qName,.watchRow .wName,.tbChip,.award .awMain,.feedLine,.pMetaText{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.squadRow,.dashRow,.pMeta,.queueRow,.watchRow,.slotLine,.squadLine,.unsoldRow{min-width:0}
+.queueRow,.watchRow,.squadLine{flex-wrap:wrap;row-gap:2px}
+.qName,.wName{flex:1 1 auto}
+.pRowTop{min-width:0}
+.badges,.badge,.qTag,.qPos,.youTag,.offTag,.tEmoji,.tState,.roleChip,.hubTab,.tab{flex-wrap:nowrap}
+.roleCounts,.badges,.hubRoles{flex-wrap:wrap}
+.hubRoles{flex-wrap:nowrap}
+/* 5. Alignment fixes */
+.doneBtns #closeResultsBtn{grid-column:1/-1}
+.doneBtns .primaryBtn,.doneBtns .outlineBtn{padding:0 10px}
+.lobbyActions{width:100%;max-width:100%}
+.lobbyActions .primaryBtn,.lobbyActions .outlineBtn{width:100%}
+#awards,.topBuys{max-width:100%}
+/* --- Polish: clear hierarchy + tidy rows on the results, queue and lobby (palette preserved) --- */
+.lobbyCard h2,.doneCard h2{color:var(--gold)}
+.lobbyCard p,.doneCard p{color:var(--ivory);opacity:.95}
+.queuePanel{padding:10px 12px;gap:8px;border-radius:var(--r-lg)}
+.queueHead{font-size:12px}
+.queueRow{min-height:34px;padding:3px 0;border-bottom:1px solid rgba(255,248,231,.08)}
+.queueRow:last-child{border-bottom:0}
+.qPos{min-width:26px;text-align:center}
+.qName{font-weight:800}
+.qTag{min-height:18px;display:inline-flex;align-items:center}
+.queueHint b{color:var(--gold)}
+.award{gap:8px}
+.award .awIco{width:24px;text-align:center;flex:none}
+.topBuys{justify-content:center;row-gap:4px}
+.tbChip{max-width:100%}
+.unsoldRow{min-height:34px}
+.unsoldRow b{flex:1 1 auto;min-width:0}
+.pRow .pMetaText{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slotLine b{color:var(--ivory)}
+/* 6. Header collapse on the narrowest phones so controls never collide */
+@media (max-width:340px){
+  .brandBi{display:none}
+  #conn{max-width:60px}
+  .iconBtn{width:var(--tap);height:var(--tap);min-width:var(--tap);min-height:var(--tap)}
+}
+/* 7. Desktop: centre the app so it never stretches edge-to-edge */
+@media (min-width:760px){
+  #app{padding-left:max(0px,calc((100vw - 760px)/2));padding-right:max(0px,calc((100vw - 760px)/2))}
+  #hub{padding-left:max(0px,calc((100vw - 760px)/2));padding-right:max(0px,calc((100vw - 760px)/2))}
+}
+@media (max-height:480px){
+  .bidBtn{height:48px;min-height:48px;font-size:19px}
+  .tabs{height:48px}.tab{min-height:48px}
+  .tab .bi .te,.tab .bi .en{font-size:12px;line-height:1.2}
+  .topbarRow{min-height:44px}
+  .roundRow{min-height:16px}
+  .toranaRow{height:18px}
+  .tagline{font-size:13px;padding:2px 0}
+  .pricePanel{--priceH:52px}
+  .maxRow,.tState{display:none}
+  .purse{font-size:19px}
+  .teamCard{padding:2px 6px}
+  .squadRow{margin-top:0}
+  #viewLive{row-gap:3px}
+  .midCol{gap:0}
+  .stage{padding-top:0;padding-bottom:0}
+  .lobbyCard.identifying{padding-top:0}
+  .bidArea{padding-bottom:2px}
+  #topBuys{display:none}
+  .doneBtns .primaryBtn,.doneBtns .outlineBtn{flex:1 1 96px}
+}
+/* ================= Polish pass: 320x607 budget + layout fixes ================= */
+/* Header: 56px row + a 16px round line on tall screens. Short landscape (<481px) keeps the compact 44px
+   header so the lobby/identity form still fits. Tagline + torana show in the lobby and results only; during
+   the auction just a 4px torana strip remains so the auction content gets the room. */
+@media (min-height:481px){
+  .topbarRow{min-height:56px}
+  .roundRow{height:16px;min-height:16px;overflow:hidden}
+  .roundRow .roundInfo{font-size:12px;line-height:16px}
+  .toranaRow{height:20px}
+}
+body.inAuction .toranaRow{height:4px}
+body.inAuction .tagline{display:none}
+body.inAuction .toranaSvg{opacity:.6}
+/* Tabs: a single line — English 13px bold over Telugu 11px, never wrapping. */
+.tab .bi .te{font-size:11px}
+.tab .bi .en{font-size:13px;font-weight:700}
+.tab .bi .te,.tab .bi .en{white-space:nowrap;overflow:visible;text-overflow:clip}
+/* Price card is a grid: price on the left, status + ring on the right; status is clamped to 2 lines. */
+.pricePanel{grid-template-columns:auto minmax(0,1fr) 56px;grid-template-areas:"price meta ring";align-items:center;gap:0 6px}
+/* Three reserved rows (status up to 2 lines, then the call slot, then the war badge) so nothing shifts when
+   "GOING ONCE/TWICE!" or the bid-war badge appears or disappears. */
+.priceMeta{grid-area:meta;display:grid;grid-template-rows:auto 15px 15px;align-content:center;justify-items:end;gap:2px;text-align:right;min-width:0;max-width:100%;height:100%;overflow:hidden;position:relative;z-index:1}
+.lead{grid-row:1;justify-self:stretch;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;max-width:100%}
+.metaSlot{grid-row:2;position:relative;height:15px;width:100%}
+.warBadge{grid-row:3;justify-self:end}
+/* Short landscape (<=480px tall): one status line keeps the 52px price card from clipping the ring. */
+@media (max-height:480px){
+  .lead{-webkit-line-clamp:1}
+  .priceMeta{gap:1px}
+}
+/* Panels: sticky section header, and bottom padding clear of the tab row. */
+.paneHead{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:6px;padding:6px 0 5px;margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--gold);background:#143d2a;border-bottom:1px solid var(--hairline)}
+#paneSquads,#paneUnsold{padding-bottom:56px}
+#paneChat{padding-bottom:8px}
+/* SOLD / UNSOLD strip is clipped to the player + price area, so confetti can never cover the team cards. */
+#soldFx,#unsoldFx{overflow:hidden;align-items:flex-start;padding:6px 8px}
+#soldFx .confetti,#unsoldFx .confetti{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.soldbox{max-width:100%}
+/* Disabled Bid stays legible (ivory on deep green) and the reason is on the line above it. */
+.bidBtn:disabled{background:#123a2a;color:var(--ivory);border:1px solid rgba(242,183,5,.4);opacity:1}
+.bidHint{font-size:12px}
+/* Shorter YOU chip; team names keep ~14 characters before ellipsis. */
+.youTag{font-size:10px;padding:1px 5px;letter-spacing:.3px}
+.tName{font-size:12px;letter-spacing:0}
+/* --- 320x607 / short portrait budget (heights must not exceed these) --- */
+@media (max-height:700px) and (orientation:portrait){
+  .topbarRow{min-height:56px}
+  .roundRow{min-height:16px}
+  .teamsStrip{height:84px}
+  .teamCard{height:100%;padding:4px 7px}
+  .playerCard{height:76px;padding:5px 8px;display:flex;flex-direction:column;justify-content:center}
+  .pricePanel{--priceH:88px}
+  .price{font-size:36px}
+  .tabs{height:52px}
+  .tab{min-height:52px}
+  .bidArea{padding:0 10px calc(2px + env(safe-area-inset-bottom))}
+  .bidHint{height:20px;line-height:20px;font-size:12px}
+  .bidBtn{height:60px;min-height:60px;font-size:20px}
+  .live{gap:4px}
+}
+/* A touch shorter than the 320x607 budget so the whole board still fits on 320x568. */
+@media (max-height:580px) and (orientation:portrait){
+  .teamsStrip{height:72px}
+  .teamCard{height:100%}
+  .playerCard{height:66px}
+  .pricePanel{--priceH:78px}
+  .tabs{height:48px}
+  .tab{min-height:48px}
+  .bidHint{height:18px;line-height:18px}
+  .bidBtn{height:56px;min-height:56px;font-size:19px}
+  .live{gap:2px}
+}
+/* ================= Final layout pass: lot card · team cards · panel · dock ================= */
+/* --- Team cards: full-width rows, two lines each, height <= 76px --- */
+.teamsStrip{display:grid;grid-template-columns:1fr;gap:5px;height:auto}
+.teamCard{display:flex;flex-direction:column;justify-content:center;gap:2px;height:56px;padding:4px 9px;border-radius:11px;overflow:hidden}
+.teamCard .teamTop{display:flex;align-items:center;gap:5px;min-width:0}
+.teamCard .teamName{display:flex;align-items:center;gap:4px;min-width:0;flex:1 1 auto}
+.teamCard .tEmoji{width:18px;height:18px;flex:none;border-radius:5px;font-size:11px;display:flex;align-items:center;justify-content:center;background:var(--tc);color:#07150f;line-height:1}
+.teamCard .tName{flex:0 1 auto;font-size:12px;line-height:1.15;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.teamCard .tName.long{font-size:11px;letter-spacing:-.1px}
+.teamCard .purse{margin-left:auto;flex:none;font-size:24px;line-height:1;font-weight:900;color:var(--gold);letter-spacing:-.4px;white-space:nowrap}
+.teamCard .tState,.teamCard .offTag{flex:none}
+.teamCard .metaRow{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#c9e7da;line-height:1.15;white-space:nowrap;min-width:0;overflow:hidden}
+.teamCard .metaRow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;display:inline}
+.teamCard .metaRow .maxBid{flex:none;width:auto;display:inline;color:var(--muted)}
+.teamCard .metaRow .squadFill{flex:none}
+.teamCard .metaRow .needFill{flex:none;margin-left:auto;color:var(--gold)}
+/* Consistent YOU chip everywhere: capitals, 11px, same height + radius. */
+.youTag,.tag{display:inline-flex;align-items:center;flex:none;font-size:11px;line-height:16px;height:16px;padding:0 6px;border-radius:6px;font-weight:900;letter-spacing:.4px;color:#10241c;background:var(--green)}
+/* Same size + radius for the lobby queue chip (its own gold/skip/off colours are kept). */
+.qTag{font-size:11px;line-height:16px;height:16px;min-height:0;padding:0 6px;border-radius:6px}
+/* --- Lot card: avatar + name + chips (row 1), price + status + 48px ring (row 2); max 120px --- */
+#playerCard.lotCard{flex:none;height:auto;max-height:120px;display:flex;flex-direction:column;gap:5px;padding:6px 9px;overflow:hidden}
+#playerCard .lotTop{display:flex;align-items:center;gap:8px;min-width:0}
+#playerCard .avatar{width:44px;height:44px;flex:none;font-size:18px;border-radius:13px}
+#playerCard .pcMain{flex:1;min-width:0}
+#playerCard .pname{font-size:20px;line-height:1.1;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#playerCard .pname.long{font-size:16.5px;letter-spacing:-.2px}
+#playerCard .badges{display:flex;flex-wrap:nowrap;gap:3px;margin-top:2px;overflow:hidden;min-width:0}
+#playerCard .badge{flex:none;font-size:12px;padding:1px 6px;line-height:1.4;border-radius:999px;white-space:nowrap}
+#playerCard .facts{display:none}
+#pricePanel.lotBottom{display:grid;grid-template-columns:auto minmax(0,1fr) 48px;grid-template-areas:"price meta ring";align-items:center;gap:0 6px;height:auto;min-height:48px;padding:0;background:transparent;border:0;border-radius:0;overflow:visible}
+#pricePanel.lotBottom::before{display:none}
+#pricePanel.lotBottom .price{grid-area:price;font-size:36px;line-height:1;font-weight:900;color:var(--gold);letter-spacing:-1px;white-space:nowrap}
+#pricePanel.lotBottom .priceMeta{grid-area:meta;display:grid;grid-template-rows:15px 15px 15px;align-content:center;justify-items:end;gap:2px;text-align:right;min-width:0;height:100%;overflow:hidden;position:relative}
+#pricePanel.lotBottom .lead{grid-row:1;justify-self:stretch;font-size:13px;font-weight:800;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#pricePanel.lotBottom .metaSlot{grid-row:2;position:relative;height:15px;width:100%}
+#pricePanel.lotBottom .warBadge{grid-row:3;justify-self:end}
+#pricePanel.lotBottom .ringWrap{grid-area:ring;width:48px;height:48px;flex:none}
+#pricePanel.lotBottom .ringSvg{width:48px;height:48px}
+#pricePanel.lotBottom .clock{font-size:15px}
+/* --- Dock: status 18px + 60px Bid + 12px bottom padding + safe area --- */
+.bidArea{padding:0 calc(10px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
+.bidHint{height:18px;line-height:18px;font-size:12px;font-weight:800}
+.bidBtn{height:60px;min-height:60px;font-size:20px}
+/* --- Panel: non-scrolling 44px header (title · collapse chevron · ⋯ actions), scrolling body --- */
+#paneSquads,#paneUnsold,#paneChat{padding:0;gap:0}
+#paneChat.active,#paneUnsold.active,#paneSquads.active{display:flex;flex-direction:column;padding:0;gap:0;overflow:hidden}
+.pane{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+.paneHead{flex:none;height:44px;min-height:44px;display:flex;align-items:center;gap:6px;padding:0 8px 0 12px;background:#143d2a;border-bottom:1px solid var(--hairline);box-shadow:0 6px 12px -8px rgba(0,0,0,.7)}
+.paneTitle{flex:1;min-width:0;font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paneIcon{width:34px;height:34px;min-width:34px;min-height:34px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--cream);font-size:15px;line-height:1}
+.paneIcon:active{background:#164234}
+.paneBody{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 10px calc(var(--tabH,56px) + 6px)}
+.paneBody.chatBody{display:flex;flex-direction:column;gap:6px;overflow:hidden;padding:8px 10px calc(var(--tabH,56px) + 6px)}
+.chatBody .log{flex:1 1 auto;height:auto;min-height:56px}
+.paneMenu{position:absolute;top:44px;right:8px;z-index:6;min-width:min(250px,calc(100% - 16px));max-width:calc(100% - 16px);background:#103021;border:1px solid var(--gold);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.6);padding:6px;display:flex;flex-direction:column;gap:4px}
+.paneMenu[hidden]{display:none}
+.paneMenu button{min-height:44px;width:100%;text-align:left;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#0b241b;color:var(--cream);font-size:13px;font-weight:700}
+.paneMenu button.gold{border-color:var(--gold);color:var(--gold)}
+.paneMenu button.danger{border-color:#a95b5b;color:#ffb0b0}
+.paneMenu .menuHead{font-size:10px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);padding:4px 6px 0}
+.paneMenu .menuNote{font-size:12px;line-height:1.3;color:var(--ivory);padding:2px 6px 4px}
+/* --- Squads panel: online/away dot, collapsible role groups --- */
+.squadHead .stDot{width:8px;height:8px;border-radius:50%;background:#9fe3bd;flex:none}
+.squadHead .stDot.away{background:var(--gold)}
+.squadHead .stDot.open{background:var(--red)}
+.squadHead .tState{margin-left:auto}
+.roleGroupBtn{display:flex;align-items:center;gap:5px;width:100%;min-height:32px;padding:2px 0;background:transparent;border:0;color:var(--gold);font-size:11px;font-weight:800;text-align:left}
+.roleGroupBtn .rgChev{font-size:10px;transition:transform .15s;display:inline-block}
+.roleGroupBtn[aria-expanded=false] .rgChev{transform:rotate(-90deg)}
+.roleList[hidden]{display:none}
+/* --- When a panel is open the team strip steps aside: the panel takes all the remaining height (>=40%). --- */
+body.panelOpen .teamsStrip{display:none}
+/* Short portrait keeps the compact feel (320x568) */
+@media (max-height:580px) and (orientation:portrait){
+  .teamCard{height:50px}
+  .teamCard .purse{font-size:21px}
+  #playerCard .badge{font-size:11px;padding:1px 5px}
+  .bidBtn{height:56px;min-height:56px}
+}
+/* Short landscape: three columns — team cards | lot card | reactions + buzz — so the merged lot card and the
+   mid column each get their own width instead of fighting over the height. */
+@media (max-height:480px){
+  #viewLive{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"teams card mid";column-gap:6px;align-items:stretch}
+  .teamsStrip{grid-area:teams;align-self:start;gap:4px}
+  #playerCard{grid-area:card;align-self:start}
+  #midArea{grid-area:mid;min-height:0}
+  /* Keep every reaction a 48px target: the row wraps to two lines instead of shrinking the buttons. */
+  .reactBar{flex-wrap:wrap;height:auto;align-content:flex-start}
+  .reactBtn{flex:1 1 30%;min-width:48px}
+  #playerCard .avatar{width:36px;height:36px;font-size:15px;border-radius:11px}
+  #pricePanel.lotBottom{grid-template-columns:auto minmax(0,1fr) 40px}
+  #pricePanel.lotBottom .price{font-size:30px}
+  #pricePanel.lotBottom .ringWrap,#pricePanel.lotBottom .ringSvg{width:40px;height:40px}
+  #pricePanel.lotBottom .clock{font-size:13px}
+  .teamCard .purse{font-size:20px}
+}
+/* Chat with the on-screen keyboard open: keep the price row + timer on top, chat right below it. */
+body.kbd .teamsStrip,body.kbd #midArea{display:none}
+body.kbd #playerCard.lotCard{display:flex;flex-direction:column}
+body.kbd #playerCard .lotTop{display:none}
+/* The visible area is tiny with the keyboard up, so the compact chat drops the panel header and keeps the last
+   messages + the input (the sheet would not otherwise fit a 44px header and a 48px input). */
+body.kbd .paneHead{display:none}
+body.kbd .paneBody{padding:2px 10px 4px}
+body.kbd .paneBody.chatBody{padding:2px 10px 4px;gap:2px}
+body.kbd .chatBody .log{flex:0 0 auto;height:24px;min-height:24px}
+/* --- Chat: clean bubbles + compact event chips, using the panel height instead of padding it away --- */
+.paneBody.chatBody{padding:8px 10px 6px;gap:6px}
+.chatBody .log{padding:2px 2px 2px 0;gap:7px}
+.chatBody .chatForm{padding-top:0}
+.chatBody.noSys .sysStrip{display:none}
+.chatMeta{font-size:10px;letter-spacing:.2px;color:rgba(255,248,231,.62)}
+.chatMeta b{color:rgba(255,248,231,.92)}
+.chatBubble{font-size:12.5px;line-height:1.32;padding:6px 10px;border-radius:13px;border-bottom-left-radius:4px}
+.logLine.mine .chatBubble{border-bottom-left-radius:13px;border-bottom-right-radius:4px}
+.sysStrip{font-size:10px;line-height:1.3;padding:3px 10px}
 </style></head><body>
 <div id="join" class="join">
   <div class="joinCard">
-    <div class="logo">VPL</div>
+    <div class="logo" aria-label="Vellampalli Premier League">
+      <svg class="joinMark" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+        <path d="M12 112 V46 C12 22 44 8 80 8 s68 14 68 38 v66" fill="none" stroke="#F2B705" stroke-width="3" stroke-linecap="round"/>
+        <path d="M22 112 V48 C22 28 48 16 80 16 s58 12 58 32 v64" fill="none" stroke="#FFF8E7" stroke-width="1.3" opacity=".45"/>
+        <rect x="11" y="94" width="11" height="18" rx="3" fill="#F2B705"/>
+        <rect x="138" y="94" width="11" height="18" rx="3" fill="#F2B705"/>
+        <g fill="#1F5F3A" stroke="#F2B705" stroke-width="1">
+          <ellipse cx="40" cy="31" rx="3.6" ry="7.4"/><ellipse cx="60" cy="25" rx="3.6" ry="7.4"/><ellipse cx="80" cy="23" rx="3.6" ry="7.4"/><ellipse cx="100" cy="25" rx="3.6" ry="7.4"/><ellipse cx="120" cy="31" rx="3.6" ry="7.4"/>
+        </g>
+        <g stroke="#FFF8E7" stroke-width="3.4" stroke-linecap="round"><path d="M66 96 V82"/><path d="M80 96 V80"/><path d="M94 96 V82"/></g>
+        <g stroke="#F2B705" stroke-width="2" stroke-linecap="round"><path d="M64 81 h32"/></g>
+        <circle cx="80" cy="70" r="21" fill="#B3261E"/>
+        <path d="M80 49 v42" stroke="#FFF8E7" stroke-width="1.5" opacity=".8" stroke-dasharray="3 3"/>
+        <circle cx="12" cy="90" r="2.6" fill="#B3261E"/><circle cx="148" cy="90" r="2.6" fill="#B3261E"/>
+      </svg>
+      <span class="logoText">VPL</span>
+    </div>
     <h1>Vellampalli Premier League</h1>
-    <p>Two captains. One auction. Every bid counts.</p>
+    <p class="tagline te" lang="te">మన ఊరు. మన ఆట. మన వేలం.</p>
+    <p>Two captains. One village. Every bid counts.</p>
     <label class="srOnly" for="nick">Your nickname</label>
     <input id="nick" maxlength="20" placeholder="Your nickname" autocomplete="nickname">
     <button id="joinBtn" class="primaryBtn" type="button">Enter the auction</button>
@@ -425,27 +1184,54 @@ body.tightSheet #paneChat .log{height:26px}
 </div>
 <div id="app" hidden>
   <header class="topbar">
-    <div class="brandWrap"><span class="brand">VPL</span><span id="roundInfo" class="roundInfo"></span></div>
-    <div class="topActions">
-      <span id="conn" class="conn off">Connecting…</span>
-      <button id="infoBtn" class="iconBtn" type="button" aria-label="Players and teams" title="Players, teams and my squad">👥</button>
-      <div id="pauseWrap" class="pauseWrap">
-        <button id="pauseBtn" class="iconBtn" type="button" hidden aria-label="Pause the auction" title="Pause">⏸</button>
-        <div id="pauseConfirm" class="pauseConfirm" hidden>
-          <span>Pause?</span>
-          <button id="pauseYes" class="hdrBtn gold" type="button">Confirm</button>
-          <button id="pauseNo" class="hdrBtn" type="button">No</button>
-        </div>
+    <div class="topbarRow">
+      <div class="brandWrap">
+        <span class="brand">
+          <svg class="brandMark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3.5 21 V9.6 C3.5 5.4 7.3 2.5 12 2.5 s8.5 2.9 8.5 7.1 V21" fill="none" stroke="#F2B705" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M6 21 V10 C6 7 8.7 5 12 5 s6 2 6 5 v11" fill="none" stroke="#FFF8E7" stroke-width="1" opacity=".45"/>
+            <circle cx="12" cy="12.6" r="4.1" fill="#B3261E"/>
+            <path d="M12 8.7 v7.8" stroke="#FFF8E7" stroke-width="1" opacity=".8" stroke-dasharray="1.6 1.6"/>
+            <g stroke="#FFF8E7" stroke-width="1.5" stroke-linecap="round"><path d="M9.8 21 v-3.6"/><path d="M14.2 21 v-3.6"/></g>
+          </svg>
+          <span class="brandWord">VPL</span>
+        </span>
+        <span class="brandBi"><span class="te" lang="te">వేలం</span><span class="en">Auction</span></span>
       </div>
-      <button id="cancelBtn" class="hdrBtn danger" type="button" hidden>Cancel</button>
+      <div class="topActions">
+        <span id="conn" class="conn off">Connecting…</span>
+        <button id="muteBtn" class="iconBtn" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="false">🔊</button>
+        <button id="infoBtn" class="iconBtn" type="button" aria-label="Players and teams" title="Players, teams and my squad">👥</button>
+        <div id="pauseWrap" class="pauseWrap">
+          <button id="pauseBtn" class="iconBtn" type="button" hidden aria-label="Pause the auction" title="Pause">⏸ Pause</button>
+          <div id="pauseConfirm" class="pauseConfirm" hidden>
+            <span>Pause?</span>
+            <button id="pauseYes" class="hdrBtn gold" type="button">Confirm</button>
+            <button id="pauseNo" class="hdrBtn" type="button">No</button>
+          </div>
+        </div>
+        <button id="cancelBtn" class="hdrBtn danger" type="button" hidden>Cancel</button>
+      </div>
+    </div>
+    <div class="roundRow"><span id="roundInfo" class="roundInfo"></span></div>
+    <div class="toranaRow">
+      <svg class="toranaSvg" viewBox="0 0 320 20" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d="M0 19 H320" stroke="#F2B705" stroke-width="1.4" fill="none"/>
+        <path d="M0 19 Q10 4 20 19 Q30 4 40 19 Q50 4 60 19 Q70 4 80 19 Q90 4 100 19 Q110 4 120 19 Q130 4 140 19 Q150 4 160 19 Q170 4 180 19 Q190 4 200 19 Q210 4 220 19 Q230 4 240 19 Q250 4 260 19 Q270 4 280 19 Q290 4 300 19 Q310 4 320 19" fill="none" stroke="#FFF8E7" stroke-width="1" opacity=".55"/>
+        <g fill="#B3261E"><circle cx="20" cy="18" r="1.5"/><circle cx="100" cy="18" r="1.5"/><circle cx="180" cy="18" r="1.5"/><circle cx="260" cy="18" r="1.5"/></g>
+        <g fill="#F2B705"><circle cx="60" cy="18" r="1.4"/><circle cx="140" cy="18" r="1.4"/><circle cx="220" cy="18" r="1.4"/><circle cx="300" cy="18" r="1.4"/></g>
+      </svg>
+      <span class="tagline te" lang="te">మన ఊరు. మన ఆట. మన వేలం.</span>
     </div>
   </header>
+  <div id="reconnectBanner" class="reconnectBanner" hidden>Reconnecting — your seat is held</div>
   <main id="stage" class="stage">
     <section id="viewLobby" class="view" hidden>
       <div class="lobbyCard">
         <div class="lobbyMark">🏏</div>
         <h2 id="lobbyTitle">Waiting for captains</h2>
-        <p id="lobbyText">Join as a captain or watch the auction.</p>
+        <p id="lobbyText">Join the queue to captain or watch the auction.</p>
+        <div id="queuePanel" class="queuePanel" hidden></div>
         <div id="lobbyActions" class="lobbyActions"></div>
         <form id="idForm" class="idForm" hidden>
           <div id="idPreview" class="idPreview"><span id="idPrevEmoji" class="idPrevEmoji">🦁</span><span id="idPrevName">Your team</span></div>
@@ -464,33 +1250,43 @@ body.tightSheet #paneChat .log{height:26px}
     <section id="viewLive" class="view live" hidden>
       <div class="teamsStrip">
         <div id="team0" class="teamCard">
-          <div class="teamName"><span id="tEmoji0" class="tEmoji">🦁</span><span id="tName0" class="tName">—</span><span id="tMax0" class="maxBid">Max ₹0</span></div>
-          <div class="purseRow"><span id="tPurse0" class="purse">₹0</span><span id="tYou0" class="youTag" hidden>YOU</span><span id="tOff0" class="offTag" hidden>offline</span></div>
-          <div class="squadRow"><span id="tSquad0">Squad 0/15</span><span id="tNeed0">Need 12</span></div>
+          <div class="teamTop">
+            <div class="teamName"><span id="tEmoji0" class="tEmoji">🦁</span><span id="tName0" class="tName">—</span><span id="tYou0" class="youTag" hidden>YOU</span></div>
+            <span id="tOff0" class="offTag" hidden>offline</span>
+            <span id="tState0" class="tState"></span>
+            <span id="tPurse0" class="purse">₹0</span>
+          </div>
+          <div class="metaRow"><span id="tMax0" class="maxBid">Max ₹0</span><span id="tSquad0" class="squadFill">Squad 0/—</span><span id="tNeed0" class="needFill">Need —</span></div>
         </div>
         <div id="team1" class="teamCard">
-          <div class="teamName"><span id="tEmoji1" class="tEmoji">🐯</span><span id="tName1" class="tName">—</span><span id="tMax1" class="maxBid">Max ₹0</span></div>
-          <div class="purseRow"><span id="tPurse1" class="purse">₹0</span><span id="tYou1" class="youTag" hidden>YOU</span><span id="tOff1" class="offTag" hidden>offline</span></div>
-          <div class="squadRow"><span id="tSquad1">Squad 0/15</span><span id="tNeed1">Need 12</span></div>
+          <div class="teamTop">
+            <div class="teamName"><span id="tEmoji1" class="tEmoji">🐯</span><span id="tName1" class="tName">—</span><span id="tYou1" class="youTag" hidden>YOU</span></div>
+            <span id="tOff1" class="offTag" hidden>offline</span>
+            <span id="tState1" class="tState"></span>
+            <span id="tPurse1" class="purse">₹0</span>
+          </div>
+          <div class="metaRow"><span id="tMax1" class="maxBid">Max ₹0</span><span id="tSquad1" class="squadFill">Squad 0/—</span><span id="tNeed1" class="needFill">Need —</span></div>
         </div>
       </div>
-      <section id="playerCard" class="playerCard card">
-        <div class="pcTop">
+      <div id="seatBanner" class="seatBanner" hidden></div>
+      <div id="missedBanner" class="missedBanner" hidden></div>
+      <section id="playerCard" class="playerCard lotCard card">
+        <div class="lotTop">
           <div id="avatar" class="avatar" aria-hidden="true">?</div>
           <div class="pcMain">
             <div id="pname" class="pname">—</div>
             <div id="badges" class="badges"></div>
           </div>
         </div>
-        <dl id="facts" class="facts" hidden></dl>
-      </section>
-      <section id="pricePanel" class="pricePanel">
-        <div id="price" class="price">₹0</div>
-        <div class="priceMeta"><div id="lead" class="lead">No bids yet</div><div class="metaSlot"><div id="call" class="call" hidden></div></div><div id="war" class="warBadge" hidden>🔥 BID WAR <span id="warBids">4</span></div></div>
-        <div id="ringWrap" class="ringWrap" aria-hidden="true">
-          <svg class="ringSvg" viewBox="0 0 60 60"><circle class="ringTrack" cx="30" cy="30" r="25"/><circle id="ringArc" class="ringArc" cx="30" cy="30" r="25" pathLength="100"/></svg>
-          <div id="clock" class="clock">—</div>
+        <div id="pricePanel" class="pricePanel lotBottom">
+          <div id="price" class="price">₹0</div>
+          <div class="priceMeta"><div id="lead" class="lead">No bids yet</div><div class="metaSlot"><div id="call" class="call" hidden></div></div><div id="war" class="warBadge" hidden>🔥 BID WAR <span id="warBids">4</span></div></div>
+          <div id="ringWrap" class="ringWrap" aria-hidden="true">
+            <svg class="ringSvg" viewBox="0 0 60 60"><circle class="ringTrack" cx="30" cy="30" r="25"/><circle id="ringArc" class="ringArc" cx="30" cy="30" r="25" pathLength="100"/></svg>
+            <div id="clock" class="clock">—</div>
+          </div>
         </div>
+        <dl id="facts" class="facts" hidden></dl>
       </section>
       <div id="midArea" class="midArea">
         <div class="midCol">
@@ -516,13 +1312,18 @@ body.tightSheet #paneChat .log{height:26px}
     <section id="viewDone" class="view" hidden>
       <div class="doneCard">
         <div class="doneMark">🏆</div>
-        <h2>Auction complete</h2>
+        <h2 id="doneTitle">Auction complete</h2>
+        <span id="lastResultsTag" class="lastTag" hidden>Last results</span>
+        <div id="newLobbyBanner" class="newLobbyBanner" hidden><span>New lobby is open</span><button id="bannerJoinBtn" type="button">Join</button></div>
         <p id="doneText"></p>
+        <div id="topBuys" class="topBuys" hidden></div>
         <div id="awards" class="awards" hidden></div>
         <div class="doneBtns">
-          <button class="primaryBtn" type="button" onclick="shareSummary()">Share full summary</button>
+          <button id="shareSummaryBtn" class="primaryBtn" type="button" onclick="shareSummary()">Share full summary</button>
           <button id="sharePosterBtn" class="outlineBtn gold" type="button" onclick="sharePoster()">Share squad poster</button>
-          <button id="newAuctionBtn" class="outlineBtn" type="button" hidden>Start a new auction</button>
+          <button id="newAuctionBtn" class="outlineBtn" type="button">Start a new auction</button>
+          <button id="joinLobbyBtn" class="outlineBtn gold" type="button">Join Lobby</button>
+          <button id="closeResultsBtn" class="outlineBtn" type="button">Close</button>
         </div>
       </div>
     </section>
@@ -531,19 +1332,30 @@ body.tightSheet #paneChat .log{height:26px}
     <section id="sheet" class="sheet" hidden aria-label="Auction details">
       <div class="sheetGrip" aria-hidden="true"></div>
       <div class="sheetBody">
-        <div id="paneSquads" class="pane" data-pane="squads"><div id="teams"></div></div>
-        <div id="paneUnsold" class="pane" data-pane="unsold"><div id="unsoldList"></div></div>
+        <div id="paneSquads" class="pane" data-pane="squads">
+          <div class="paneHead"><span class="paneTitle">Squads</span><button class="paneIcon paneChev" type="button" data-collapse="1" aria-label="Collapse panel" title="Collapse">⌄</button><button id="squadsMore" class="paneIcon paneMore" type="button" aria-label="Panel actions" aria-haspopup="true" aria-expanded="false" title="Actions">⋯</button></div>
+          <div id="squadsMenu" class="paneMenu" hidden></div>
+          <div id="squadsBody" class="paneBody"><div id="teams"></div></div>
+        </div>
+        <div id="paneUnsold" class="pane" data-pane="unsold">
+          <div class="paneHead"><span class="paneTitle">Unsold</span><button class="paneIcon paneChev" type="button" data-collapse="1" aria-label="Collapse panel" title="Collapse">⌄</button></div>
+          <div id="unsoldBody" class="paneBody"><div id="unsoldList"></div></div>
+        </div>
         <div id="paneChat" class="pane" data-pane="chat">
-          <div id="log" class="log"></div>
-          <form id="chatForm" class="chatForm"><input id="msg" maxlength="200" placeholder="Tease someone…" autocomplete="off"><button id="sendBtn" class="sendBtn" type="submit">Send</button></form>
+          <div class="paneHead"><span class="paneTitle">Chat</span><button id="chatMore" class="paneIcon paneMore" type="button" aria-label="Chat actions" aria-haspopup="true" aria-expanded="false" title="Chat actions">⋯</button></div>
+          <div id="chatMenu" class="paneMenu" hidden></div>
+          <div class="paneBody chatBody">
+            <div id="log" class="log"></div>
+            <form id="chatForm" class="chatForm"><input id="msg" maxlength="200" placeholder="Tease someone…" autocomplete="off"><button id="sendBtn" class="sendBtn" type="submit">Send</button></form>
+          </div>
         </div>
       </div>
     </section>
     <footer id="dock" class="dock">
       <div class="tabs" role="tablist">
-        <button class="tab" type="button" data-pane="squads" role="tab" aria-selected="false">Squads <span id="squadCount" class="tabCount"></span></button>
-        <button class="tab" type="button" data-pane="unsold" role="tab" aria-selected="false">Unsold <span id="unsoldCount" class="tabCount"></span></button>
-        <button class="tab" type="button" data-pane="chat" role="tab" aria-selected="false">Chat <span id="chatDot" class="chatDot" hidden></span></button>
+        <button class="tab" type="button" data-pane="squads" role="tab" aria-selected="false"><span class="bi"><span class="te" lang="te">జట్టు</span><span class="en">Squads</span></span> <span id="squadCount" class="tabCount"></span></button>
+        <button class="tab" type="button" data-pane="unsold" role="tab" aria-selected="false"><span class="bi"><span class="te" lang="te">అమ్ముడుపోనివి</span><span class="en">Unsold</span></span> <span id="unsoldCount" class="tabCount"></span></button>
+        <button class="tab" type="button" data-pane="chat" role="tab" aria-selected="false"><span class="bi"><span class="te" lang="te">చాట్</span><span class="en">Chat</span></span> <span id="chatDot" class="chatDot" hidden></span></button>
       </div>
       <div id="bidArea" class="bidArea">
         <div id="bidHint" class="bidHint" aria-live="polite"></div>
@@ -555,12 +1367,12 @@ body.tightSheet #paneChat .log{height:26px}
 <div id="hub" class="hub" hidden aria-label="Players and teams">
   <div class="hubTopRow">
     <div id="hubTabs" class="hubTabs" role="tablist">
-      <button class="hubTab on" type="button" data-hub="all" role="tab" aria-selected="true">All</button>
-      <button class="hubTab" type="button" data-hub="upcoming" role="tab" aria-selected="false">Upcoming</button>
-      <button class="hubTab" type="button" data-hub="sold" role="tab" aria-selected="false">Sold</button>
-      <button class="hubTab" type="button" data-hub="unsold" role="tab" aria-selected="false">Unsold</button>
-      <button class="hubTab" type="button" data-hub="teams" role="tab" aria-selected="false">Teams</button>
-      <button class="hubTab" type="button" data-hub="mine" role="tab" aria-selected="false">My squad</button>
+      <button class="hubTab on" type="button" data-hub="all" role="tab" aria-selected="true"><span class="bi"><span class="te" lang="te">ఆటగాళ్లు</span><span class="en">Players</span></span></button>
+      <button class="hubTab" type="button" data-hub="upcoming" role="tab" aria-selected="false"><span class="bi"><span class="te" lang="te">వేలం</span><span class="en">Upcoming</span></span></button>
+      <button class="hubTab" type="button" data-hub="sold" role="tab" aria-selected="false"><span class="bi"><span class="te" lang="te">అమ్ముడైంది</span><span class="en">Sold</span></span></button>
+      <button class="hubTab" type="button" data-hub="unsold" role="tab" aria-selected="false"><span class="bi"><span class="te" lang="te">అమ్ముడుపోనివి</span><span class="en">Unsold</span></span></button>
+      <button class="hubTab" type="button" data-hub="teams" role="tab" aria-selected="false"><span class="bi"><span class="te" lang="te">జట్టు</span><span class="en">Teams</span></span></button>
+      <button class="hubTab" type="button" data-hub="mine" role="tab" aria-selected="false"><span class="bi"><span class="te" lang="te">నా జట్టు</span><span class="en">My squad</span></span></button>
     </div>
     <button id="hubClose" class="hubClose" type="button" aria-label="Close">✕</button>
   </div>
@@ -570,8 +1382,8 @@ body.tightSheet #paneChat .log{height:26px}
   <p id="hubEmpty" class="hubEmpty" hidden>Nothing matches that search.</p>
 </div>
 <div id="fxLayer" class="fxLayer" aria-hidden="true"></div>
-<div id="soldFx" hidden aria-hidden="true"><canvas id="confetti" class="confetti"></canvas><div class="soldbox"><div class="hammer" aria-hidden="true">🔨</div><div class="stamp">SOLD!</div><div id="soldName" class="soldname"></div><div id="soldMeta" class="soldmeta"></div></div></div>
-<div id="unsoldFx" hidden aria-hidden="true"><div class="soldbox"><div class="stamp grey">UNSOLD</div><div id="unsoldName" class="soldname"></div><div id="unsoldMeta" class="soldmeta"></div></div></div>
+<div id="soldFx" hidden aria-hidden="true"><canvas id="confetti" class="confetti"></canvas><div class="soldbox"><div class="hammer" aria-hidden="true">🔨</div><div class="stamp">SOLD!</div><div class="soldTxt"><div id="soldName" class="soldname"></div><div id="soldMeta" class="soldmeta"></div></div></div></div>
+<div id="unsoldFx" hidden aria-hidden="true"><div class="soldbox"><div class="stamp grey">UNSOLD</div><div class="soldTxt"><div id="unsoldName" class="soldname"></div><div id="unsoldMeta" class="soldmeta"></div></div></div></div>
 <div id="toast" hidden role="status" aria-live="polite"></div>
 <script src="/socket.io/socket.io.min.js"></script>
 <script>
@@ -583,20 +1395,50 @@ const fmt = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 const ID_COLORS = ['#2ee08b', '#ff7070', '#38bdf8', '#ffc928', '#a78bfa', '#fb923c', '#f472b6', '#f8fafc'];
 const ID_EMOJIS = ['🦁', '🐯', '🦈', '🐉', '🦅', '🔥', '⚡', '👑', '🚀', '🐺', '🦊', '🏏'];
 const rgba = (hex, a) => {
-  const h = /^#[0-9a-f]{6}$/i.test(String(hex)) ? String(hex) : '#2ee08b';
+  const h = /^#[0-9a-f]{6}$/i.test(String(hex)) ? String(hex) : '#F2B705';
   return 'rgba(' + parseInt(h.slice(1, 3), 16) + ',' + parseInt(h.slice(3, 5), 16) + ',' + parseInt(h.slice(5, 7), 16) + ',' + a + ')';
 };
 const teamColor = (t, i) => t && /^#[0-9a-f]{6}$/i.test(String(t.color)) ? t.color : ID_COLORS[(i || 0) % ID_COLORS.length];
 const teamEmoji = (t, i) => t && t.emoji ? t.emoji : ID_EMOJIS[(i || 0) % 2];
+// Presence: extrapolate the seat state between server pushes so away/open timers tick smoothly. The
+// thresholds come from the server (so tests can shrink them) and the server remains the source of truth.
+const liveOffline = t => (!t || t.online || !t.offlineFor) ? 0 : t.offlineFor + (S && S._at ? Date.now() - S._at : 0);
+function liveTeamState(t) {
+  if (!t) return 'open';
+  if (t.left) return 'open';
+  if (t.online) return 'online';
+  const off = liveOffline(t);
+  const awayMs = S && S.awayMs != null ? S.awayMs : 15000;
+  const openMs = S && S.seatOpenMs != null ? S.seatOpenMs : 120000;
+  if (off < awayMs) return 'online';
+  if (off < openMs) return 'away';
+  return 'open';
+}
+const ROLES = ['BAT', 'WK-BAT', 'AR', 'SPIN', 'FAST'];
+const normRole = r => r === 'WK' ? 'WK-BAT' : r;
 const ROLE_META = {
-  BAT: { icon: '🏏', color: '#fb923c' }, WK: { icon: '🧤', color: '#38bdf8' }, 'WK-BAT': { icon: '🧤', color: '#38bdf8' }, FAST: { icon: '⚡', color: '#f87171' },
+  BAT: { icon: '🏏', color: '#fb923c' }, 'WK-BAT': { icon: '🧤', color: '#38bdf8' }, FAST: { icon: '⚡', color: '#f87171' },
   SPIN: { icon: '🌀', color: '#c084fc' }, AR: { icon: '🔄', color: '#34d399' }
 };
-const roleMeta = r => ROLE_META[r] || { icon: '🏏', color: '#fb923c' };
-const roleLabel = r => String(r == null ? '' : r).replace(/-/g, ' · ');
+const roleMeta = r => ROLE_META[normRole(r)] || { icon: '🏏', color: '#fb923c' };
+const roleLabel = r => String(normRole(r == null ? '' : r)).replace(/-/g, ' · ');
+// Squad limits and the overseas cap come from the server, which derives them from the current roster
+// (admin can add/remove players), so the numbers are never hard-coded here.
+const squadMaxOf = D => (D && D.maxSquad) || (S && S.maxSquad) || 15;
+const squadMinOf = D => (D && D.minSquad) || (S && S.minSquad) || 12;
+// The player's "leave results" intent is remembered per finished auction. Refreshing must NOT re-open results
+// they closed/left, while a brand-new finished auction (different id) still shows its own results.
+const DISMISS_KEY = 'vplResultsClosed';
+function loadDismissedResultId() {
+  try { const x = JSON.parse(localStorage[DISMISS_KEY] || 'null'); return x && x.id ? x.id : ''; } catch (e) { return ''; }
+}
+function dismissResult(id) {
+  try { localStorage[DISMISS_KEY] = JSON.stringify({ id: id || '', at: Date.now() }); } catch (e) {}
+}
 // Display order: captains see their own purse card on the left, opponent on the right; spectators see joining order.
 const teamOrder = () => {
-  const n = S && S.teams ? S.teams.length : 0;
+  const D = (typeof dataState === 'function' && dataState()) || S;
+  const n = D && D.teams ? D.teams.length : 0;
   if (seat === 1 && n === 2) return [1, 0];
   return Array.from({ length: n }, (_, i) => i);
 };
@@ -635,7 +1477,7 @@ function sweepPanel() {
 }
 function paintTeam(el, color) { if (!el) return; el.style.setProperty('--tc', color); el.style.setProperty('--tint', rgba(color, .14)); el.style.setProperty('--tint2', rgba(color, .26)); el.style.setProperty('--glow', rgba(color, .3)); }
 function loadIdentity() {
-  try { const x = JSON.parse(localStorage.vplIdentity || 'null'); if (x && typeof x === 'object') return { name: name18(x.name), color: ID_COLORS.includes(x.color) ? x.color : '', emoji: ID_EMOJIS.includes(x.emoji) ? x.emoji : '' }; } catch (e) {}
+  try { const x = JSON.parse(localStorage.pplIdentity || localStorage.vplIdentity || 'null'); if (x && typeof x === 'object') return { name: name18(x.name), color: ID_COLORS.includes(x.color) ? x.color : '', emoji: ID_EMOJIS.includes(x.emoji) ? x.emoji : '' }; } catch (e) {}
   return { name: '', color: '', emoji: '' };
 }
 let token = localStorage.token || (localStorage.token = Math.random().toString(36).slice(2) + Date.now());
@@ -646,6 +1488,19 @@ let identity = loadIdentity(), idEditing = false;
 let lastCur = null, lastBadges = '', lastFacts = '', lastSquads = '', lastUnsold = '', lastPick = '', lastLobby = '', lastAwards = '';
 let outbidTimer = 0, soldTimer = 0, unsoldTimer = 0, iBid = false, feed = [], lastFeed = '';
 let ringPlayer = null, confettiRaf = 0, confettiTimer = 0, confettiCtx = null;
+// Fair captain queue, frozen results, chat and dhol state.
+let QUEUE = null, queueAckAuto = false;
+let dismissedResultId = loadDismissedResultId();
+let frozenResult = null, frozenActive = false, frozenLast = false, resultsClosed = false, newLobbyBanner = false;
+let firstStatePending = true, initialLoadDone = false;
+let lastDoneRenderSig = '';
+let muted = (() => { try { return localStorage.pplMuted === '1'; } catch (e) { return false; } })();
+let audioCtx = null, activeAudio = [], noiseBuf = null;
+let lastChatSentAt = 0, lastChatEmit = 0;
+let offerWasOpen = false, lastOfferLeftShown = -1;
+// Presence: "you missed N players" summary + hand-over / leave confirm state.
+let missedCount = 0, missedNames = [];
+let handOverId = '', leaveSeatOpen = false, takeOverAsk = -1;
 
 function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
 function setClass(el, cls, on) { if (el) el.classList.toggle(cls, !!on); }
@@ -657,13 +1512,49 @@ function join() {
   $('join').hidden = true; $('app').hidden = false;
   s.emit('join', { name: n, token });
 }
-function beCaptain() { openIdentity(); }
+function otherTeams() { return S && Array.isArray(S.teams) ? S.teams.filter((t, i) => i !== seat) : []; }
+function joinQueueNow() {
+  if (!S || S.phase !== 'lobby') return;
+  s.emit('joinQueue', snap => {
+    if (snap) QUEUE = snap;
+    renderLobby();
+    if (S) renderAll();
+  });
+}
+function skipQueueOffer() {
+  s.emit('queueSkip', snap => {
+    if (snap) QUEUE = snap;
+    idEditing = false;
+    renderLobby();
+    if (S) renderAll();
+  });
+}
+function leaveQueueNow() {
+  s.emit('queueLeave', snap => {
+    if (snap) QUEUE = snap;
+    idEditing = false;
+    renderLobby();
+    if (S) renderAll();
+  });
+}
+function beCaptain() { joinQueueNow(); }
+function takenSet(field) { return new Set(otherTeams().map(t => t && t[field]).filter(Boolean)); }
+function freeChoice(list, preferred, taken) {
+  if (preferred && !taken.has(preferred)) return preferred;
+  for (const v of list) if (!taken.has(v)) return v;
+  return preferred || list[0];
+}
+function takenBy(field, value) { return otherTeams().find(t => t && t[field] === value) || null; }
 function defaultIdentity() {
   const team = seat >= 0 && S && S.teams[seat];
   if (team) return { name: team.name, color: teamColor(team, seat), emoji: teamEmoji(team, seat) };
   const idx = S ? S.teams.length : 0;
   const nick = localStorage.nick || '';
-  return { name: identity.name || nick || 'My Team', color: identity.color || ID_COLORS[idx % ID_COLORS.length], emoji: identity.emoji || ID_EMOJIS[idx % 2] };
+  return {
+    name: identity.name || nick || 'My Team',
+    color: freeChoice(ID_COLORS, identity.color || ID_COLORS[idx % ID_COLORS.length], takenSet('color')),
+    emoji: freeChoice(ID_EMOJIS, identity.emoji || ID_EMOJIS[idx % 2], takenSet('emoji'))
+  };
 }
 function openIdentity() {
   if (!S || S.phase !== 'lobby') return;
@@ -674,14 +1565,35 @@ function openIdentity() {
   try { $('teamName').focus({ preventScroll: true }); } catch (e) {}
 }
 function syncIdentityUi() {
-  const col = identity.color || ID_COLORS[0], emo = identity.emoji || ID_EMOJIS[0];
+  const tc = takenSet('color'), te = takenSet('emoji');
+  identity.color = freeChoice(ID_COLORS, identity.color || ID_COLORS[0], tc);
+  identity.emoji = freeChoice(ID_EMOJIS, identity.emoji || ID_EMOJIS[0], te);
+  const col = identity.color, emo = identity.emoji;
   const name = name18(($('teamName').value || '').trim()) || 'Your team';
   setText($('idPrevName'), name);
   setText($('idPrevEmoji'), emo);
   paintTeam($('idPreview'), col);
   $('idPreview').style.setProperty('--tint', rgba(col, .24));
-  [...$('colorPick').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.color === col ? 'true' : 'false'));
-  [...$('emojiPick').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.emoji === emo ? 'true' : 'false'));
+  [...$('colorPick').children].forEach(b => {
+    const taken = tc.has(b.dataset.color);
+    const owner = taken ? takenBy('color', b.dataset.color) : null;
+    b.disabled = taken;
+    b.classList.toggle('taken', taken);
+    b.setAttribute('aria-disabled', taken ? 'true' : 'false');
+    b.title = taken ? 'Taken by ' + (owner ? owner.name : 'the other captain') : '';
+    b.setAttribute('aria-label', 'Colour ' + b.dataset.color + (taken ? ' (taken)' : ''));
+    b.setAttribute('aria-pressed', b.dataset.color === col ? 'true' : 'false');
+  });
+  [...$('emojiPick').children].forEach(b => {
+    const taken = te.has(b.dataset.emoji);
+    const owner = taken ? takenBy('emoji', b.dataset.emoji) : null;
+    b.disabled = taken;
+    b.classList.toggle('taken', taken);
+    b.setAttribute('aria-disabled', taken ? 'true' : 'false');
+    b.title = taken ? 'Taken by ' + (owner ? owner.name : 'the other captain') : '';
+    b.setAttribute('aria-label', 'Emoji ' + b.dataset.emoji + (taken ? ' (taken)' : ''));
+    b.setAttribute('aria-pressed', b.dataset.emoji === emo ? 'true' : 'false');
+  });
   setText($('idSubmit'), seat >= 0 ? 'Save team' : 'Enter auction');
 }
 function buildIdentityPickers() {
@@ -692,19 +1604,99 @@ $('joinBtn').onclick = join;
 $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); join(); } });
 buildIdentityPickers();
 $('teamName').addEventListener('input', () => { identity.name = name18($('teamName').value); syncIdentityUi(); });
-$('colorPick').onclick = e => { const b = e.target.closest('[data-color]'); if (!b) return; identity.color = b.dataset.color; syncIdentityUi(); };
-$('emojiPick').onclick = e => { const b = e.target.closest('[data-emoji]'); if (!b) return; identity.emoji = b.dataset.emoji; syncIdentityUi(); };
+$('colorPick').onclick = e => { const b = e.target.closest('[data-color]'); if (!b || b.disabled || takenBy('color', b.dataset.color)) return; identity.color = b.dataset.color; syncIdentityUi(); };
+$('emojiPick').onclick = e => { const b = e.target.closest('[data-emoji]'); if (!b || b.disabled || takenBy('emoji', b.dataset.emoji)) return; identity.emoji = b.dataset.emoji; syncIdentityUi(); };
 $('idCancel').onclick = () => { idEditing = false; renderLobby(); };
 $('idForm').onsubmit = e => {
   e.preventDefault();
   const name = name18($('teamName').value.trim().replace(/\s+/g, ' '));
   if (!name) { $('teamName').focus(); return; }
-  identity = { name, color: identity.color || ID_COLORS[0], emoji: identity.emoji || ID_EMOJIS[0] };
-  try { localStorage.vplIdentity = JSON.stringify(identity); } catch (err) {}
-  idEditing = false;
-  if (seat < 0) s.emit('captain', identity); else s.emit('identity', identity);
-  renderLobby();
+  syncIdentityUi();
+  const chosen = { name, color: identity.color, emoji: identity.emoji };
+  const send = seat < 0 ? 'captain' : 'identity';
+  s.emit(send, chosen, res => {
+    if (res && res.ok === false) {
+      if (res.reason === 'not_offered' || res.reason === 'skipped') {
+        idEditing = false;
+        renderLobby();
+        toast(res.message || 'Not your turn yet — wait in the queue.');
+        return;
+      }
+      idEditing = true;
+      renderLobby();
+      toast(res.message || 'That colour or emoji is already taken.');
+      return;
+    }
+    identity = chosen;
+    try { localStorage.vplIdentity = JSON.stringify(identity); localStorage.pplIdentity = JSON.stringify(identity); } catch (err) {}
+    idEditing = false;
+    renderLobby();
+  });
 };
+
+// Synth dhol on SOLD (no audio files / no libraries). Mute stops any active tail immediately.
+function updateMuteUi() {
+  const b = $('muteBtn'); if (!b) return;
+  b.textContent = muted ? '🔇' : '🔊';
+  b.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+  b.title = muted ? 'Unmute sound' : 'Mute sound';
+  b.setAttribute('aria-pressed', muted ? 'true' : 'false');
+}
+function stopActiveAudio() {
+  for (const n of activeAudio) { try { if (n && n.stop) n.stop(0); } catch (e) {} try { if (n && n.disconnect) n.disconnect(); } catch (e) {} }
+  activeAudio = [];
+}
+function getAudioCtx() {
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return null;
+  if (!audioCtx) audioCtx = new C();
+  if (audioCtx.state === 'suspended') { try { audioCtx.resume().catch(() => {}); } catch (e) {} }
+  return audioCtx;
+}
+function playDhol() {
+  if (muted) return;
+  try {
+    const ctx = getAudioCtx(); if (!ctx) return;
+    const t0 = ctx.currentTime + 0.02;
+    if (!noiseBuf) {
+      noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.25), ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const hit = (at, baseFreq, dur, gainV) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq, at);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, baseFreq * 0.42), at + dur);
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(gainV, at + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(at); osc.stop(at + dur + 0.03);
+      const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
+      src.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.setValueAtTime(1800, at); bp.Q.setValueAtTime(0.8, at);
+      ng.gain.setValueAtTime(0.0001, at); ng.gain.exponentialRampToValueAtTime(Math.max(0.001, gainV * 0.35), at + 0.006);
+      ng.gain.exponentialRampToValueAtTime(0.0001, at + Math.min(0.16, dur));
+      src.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+      src.start(at); src.stop(at + 0.25);
+      const nodes = [osc, g, src, bp, ng];
+      activeAudio.push(...nodes);
+      setTimeout(() => { activeAudio = activeAudio.filter(n => !nodes.includes(n)); }, (at - ctx.currentTime + dur + 0.35) * 1000);
+    };
+    hit(t0, 120, 0.22, 0.55);
+    hit(t0 + 0.16, 165, 0.18, 0.42);
+    hit(t0 + 0.32, 120, 0.24, 0.55);
+    hit(t0 + 0.46, 205, 0.14, 0.32);
+  } catch (e) {}
+}
+$('muteBtn').onclick = () => {
+  muted = !muted;
+  try { localStorage.pplMuted = muted ? '1' : '0'; } catch (e) {}
+  if (muted) stopActiveAudio();
+  updateMuteUi();
+  toast(muted ? 'Sound muted' : 'Sound on');
+};
+updateMuteUi();
 
 let connTimer = 0, droppedAt = 0, reconnecting = false, lastPhase = '';
 function setConn(ok) {
@@ -733,8 +1725,40 @@ function releaseWake() {
   if (w) { try { const p = w.release(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 }
 function syncWake() {
-  wakeWanted = !!(S && (S.phase === 'live' || S.phase === 'pick') && document.visibilityState === 'visible');
+  wakeWanted = !frozenActive && !!(S && (S.phase === 'live' || S.phase === 'pick') && document.visibilityState === 'visible');
   if (wakeWanted) requestWake(); else releaseWake();
+}
+function activeResults() { return !!(frozenActive && frozenResult); }
+function dataState() { return activeResults() ? frozenResult : (S && S.phase === 'done' && frozenResult ? frozenResult : S); }
+function rememberResult(result, opts) {
+  opts = opts || {};
+  if (!result || !result.id) return false;
+  const same = !!(frozenResult && frozenResult.id === result.id);
+  if (!same) {
+    frozenResult = result; frozenActive = true; frozenLast = !!opts.last; resultsClosed = false;
+    newLobbyBanner = false; lastDoneRenderSig = '';
+  } else {
+    // Never re-open results the player already left, and never pull a frozen screen away.
+    if (!frozenActive && !resultsClosed && dismissedResultId !== result.id) frozenActive = true;
+    if (opts.last) frozenLast = true;
+  }
+  return !same;
+}
+function leaveResults(action) {
+  // Remember that this finished auction's results were left, so a refresh stays where the player went.
+  if (frozenResult && frozenResult.id) { dismissedResultId = frozenResult.id; dismissResult(dismissedResultId); }
+  frozenActive = false;
+  newLobbyBanner = false;
+  resultsClosed = true;
+  idEditing = false;
+  lastDoneRenderSig = '';
+  if (S) renderAll();
+  if (action === 'new' || action === 'join') {
+    s.emit(action === 'new' ? 'newLobby' : 'joinLobby', snap => {
+      if (snap) QUEUE = snap;
+      if (S) renderAll();
+    });
+  }
 }
 document.addEventListener('visibilitychange', syncWake);
 s.on('connect', () => {
@@ -755,23 +1779,41 @@ s.on('disconnect', () => {
 });
 s.on('connect_error', () => setConn(false));
 s.on('me', m => { seat = m.seat; if (S) renderAll(); });
+s.on('queue', q => {
+  QUEUE = q || null;
+  if (!q || q.phase !== 'lobby') return;
+  if (frozenActive) {
+    if (!newLobbyBanner) { newLobbyBanner = true; lastDoneRenderSig = ''; if (S) renderAll(); }
+    return;
+  }
+  if (idEditing && q.you && q.you.inQueue && q.you.skipped && !q.you.offered) {
+    idEditing = false;
+    toast('Captain offer expired — you are back in the queue.');
+    if (S) renderLobby();
+    return;
+  }
+  if (S && (S.phase === 'lobby' || (S.phase === 'done' && resultsClosed))) renderLobby();
+});
+s.on('identityError', d => { if (d && d.message) toast(d.message); });
 s.on('history', h => {
   const log = $('log');
   log.innerHTML = '';
   feed = [];
-  h.forEach(m => { appendLine(m, false); addFeedMessage(m, false); });
+  (Array.isArray(h) ? h : []).forEach(m => { appendLine(m, false); addFeedMessage(m, false); });
   renderFeed();
   chatUnread = 0; updateChatDot();
   if (sheetOpen === 'chat') { positionSheet(); log.scrollTop = log.scrollHeight; }
 });
 s.on('chat', m => { appendLine(m, true); addFeedMessage(m, true); });
+s.on('system', d => { if (d) appendSystem(d.text || '', d.kind || 'info'); });
+s.on('missed', d => { if (!d || !d.count) return; missedCount = d.count; missedNames = Array.isArray(d.names) ? d.names : []; renderPresence(); });
 const REACTIONS = ['🔥', '😂', '😱', '👏', '🤡'];
 let reactLast = 0, reactCool = {};
 // One-tap reactions float over every player's screen (additive layer, never blocks Bid).
 s.on('reaction', r => {
   if (!r || !REACTIONS.includes(r.emoji)) return;
   floatReaction(r);
-  appendLogHtml('<b>' + esc(r.emoji) + ' ' + esc(r.from || 'Fan') + '</b>', 'react', false);
+  appendLogHtml('<b>' + esc(r.emoji) + ' ' + esc(r.from || 'Fan') + '</b>', 'reactLine react', false);
   pushFeed({ kind: 'react', html: '<b>' + esc(r.emoji) + ' ' + esc(r.from || 'Fan') + '</b>' }, true);
 });
 function floatReaction(r) {
@@ -820,24 +1862,74 @@ function renderFeed() {
   lastFeed = html;
   $('feedLines').innerHTML = html;
 }
+function logNearBottom(log) { return log.scrollHeight - log.scrollTop - log.clientHeight < 36; }
+function appendLogNode(node, opts) {
+  opts = opts || {};
+  const log = $('log'), near = logNearBottom(log);
+  log.appendChild(node);
+  while (log.children.length > 150) log.removeChild(log.firstChild);
+  if (sheetOpen === 'chat') {
+    if (near || opts.mine || opts.forceBottom) log.scrollTop = log.scrollHeight;
+  } else if (opts.count && !opts.mine) {
+    chatUnread++; updateChatDot();
+  }
+}
 function appendLogHtml(html, cls, count) {
-  const log = $('log');
-  const near = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   const div = document.createElement('div');
   div.className = 'logLine' + (cls ? ' ' + cls : '');
   div.innerHTML = html;
-  log.appendChild(div);
-  while (log.children.length > 120) log.removeChild(log.firstChild);
-  if (sheetOpen === 'chat') { if (near) log.scrollTop = log.scrollHeight; }
-  else if (count) { chatUnread++; updateChatDot(); }
+  appendLogNode(div, { count: !!count });
+}
+function fmtChatTime(ts) {
+  const d = new Date(Number.isFinite(ts) ? ts : Date.now());
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 function appendLine(m, count) {
-  appendLogHtml('<b>' + esc(m.from) + '</b> ' + esc(m.text), '', count);
+  if (!m) return;
+  const mine = !!m.mine;
+  const div = document.createElement('div');
+  div.className = 'logLine ' + (mine ? 'mine' : 'theirs');
+  const meta = document.createElement('div'); meta.className = 'chatMeta';
+  const who = document.createElement('b'); who.textContent = m.from || '';
+  const tm = document.createElement('span'); tm.textContent = fmtChatTime(m.ts);
+  meta.appendChild(who); meta.appendChild(tm);
+  const bubble = document.createElement('div'); bubble.className = 'chatBubble'; bubble.textContent = m.text || '';
+  div.appendChild(meta); div.appendChild(bubble);
+  appendLogNode(div, { count: !!count, mine });
 }
-function updateChatDot() { $('chatDot').hidden = !(chatUnread > 0); }
+function appendSystem(text, kind) {
+  if (!text) return;
+  const div = document.createElement('div');
+  div.className = 'sysStrip' + (kind ? ' ' + kind : '');
+  div.textContent = text;
+  appendLogNode(div, { count: false, forceBottom: false });
+}
+function updateChatDot() {
+  const el = $('chatDot');
+  if (!el) return;
+  el.hidden = !(chatUnread > 0);
+  el.textContent = chatUnread > 99 ? '99+' : String(chatUnread);
+}
 
 s.on('state', x => {
-  prevS = S; S = x; lastPhase = x.phase;
+  prevS = S; S = x; x._at = Date.now(); lastPhase = x.phase;
+  // The screen follows the server phase. Results are shown only for the finished auction the player is meant
+  // to be looking at: a fresh visitor on a lobby sees the lobby, and a dismissed result never re-opens.
+  if (x.phase === 'live' || x.phase === 'pick') resultsClosed = false;
+  const first = !initialLoadDone;
+  if (x.phase === 'done' && x.result) {
+    if (x.result.id === dismissedResultId) {
+      frozenResult = x.result; frozenActive = false; resultsClosed = true; newLobbyBanner = false;
+    } else {
+      rememberResult(x.result, { last: first });
+    }
+  } else if (x.phase === 'lobby') {
+    // Only a screen already frozen on results stays on them (with a "New lobby is open" banner) until Join.
+    if (frozenActive && frozenResult) {
+      if (!newLobbyBanner) { newLobbyBanner = true; lastDoneRenderSig = ''; }
+    }
+  }
+  initialLoadDone = true;
   if (reconnecting) {
     reconnecting = false;
     if (prevS && prevS.phase !== 'lobby' && x.phase === 'lobby' && !x.teams.length) toast('Server restarted — the auction was reset to the lobby.');
@@ -858,7 +1950,7 @@ s.on('state', x => {
   if (x.phase === 'live' && x.lead === seat && seat >= 0) iBid = true;
   if (prevS && x.phase === 'live' && prevS.phase === 'live' && prevS.cur && x.cur && prevS.cur.name === x.cur.name && prevS.lead === seat && x.lead !== seat && x.lead !== null) flashOutbid();
   if (x.phase !== 'live') closePauseConfirm();
-  if (x.phase === 'lobby') closeSheet();
+  if (x.phase === 'done' || (x.phase === 'lobby' && !frozenActive)) closeSheet();
   syncWake();
   renderAll();
   starAlert();
@@ -881,11 +1973,16 @@ function fireConfetti(color) {
   if (reduceMotion()) return;
   const cv = $('confetti'); if (!cv || !cv.getContext) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = cv.width = Math.round(innerWidth * dpr), h = cv.height = Math.round(innerHeight * dpr);
+  // The confetti lives inside the SOLD/UNSOLD strip, which is clipped to the player + price area, so it can
+  // never cover the team cards.
+  const host = cv.parentElement || cv;
+  const hb = host.getBoundingClientRect();
+  const w = cv.width = Math.max(1, Math.round((hb.width || innerWidth) * dpr));
+  const h = cv.height = Math.max(1, Math.round((hb.height || innerHeight) * dpr));
   const ctx = confettiCtx = cv.getContext('2d'); if (!ctx) return;
   const cols = [color, '#ffc928', '#ffffff', '#ffe08a'], parts = [];
   const cx = w * 0.5, cy = h * 0.42;
-  for (let i = 0; i < 72; i++) {
+  for (let i = 0; i < 24; i++) {
     const ang = -Math.PI * (0.12 + 0.76 * Math.random());
     const sp = (0.55 + Math.random() * 1.05) * Math.min(w, h) * 1.25;
     parts.push({ x: cx + (Math.random() - 0.5) * w * 0.22, y: cy + (Math.random() - 0.5) * h * 0.04,
@@ -913,33 +2010,53 @@ function fireConfetti(color) {
 function clearOverlays() {
   clearTimeout(soldTimer); clearTimeout(unsoldTimer); clearConfetti();
   const sf = $('soldFx'), uf = $('unsoldFx');
-  if (sf) { sf.hidden = true; sf.classList.remove('show'); }
-  if (uf) { uf.hidden = true; uf.classList.remove('show'); }
+  if (sf) { sf.hidden = true; sf.classList.remove('show', 'fade'); }
+  if (uf) { uf.hidden = true; uf.classList.remove('show', 'fade'); }
+}
+function fadeBanner(fx, onDone) {
+  clearTimeout(soldTimer); clearTimeout(unsoldTimer);
+  const tm = setTimeout(() => {
+    fx.classList.add('fade');
+    const tm2 = setTimeout(() => { fx.hidden = true; fx.classList.remove('show', 'fade'); if (onDone) onDone(); }, 320);
+    if (fx === $('soldFx')) soldTimer = tm2; else unsoldTimer = tm2;
+  }, 1200);
+  if (fx === $('soldFx')) soldTimer = tm; else unsoldTimer = tm;
+}
+// The SOLD/UNSOLD strip is anchored over the player card only — never over the team cards, the price card
+// or the Bid button.
+function placeBanner(fx) {
+  const card = $('playerCard'), price = $('pricePanel');
+  const top = card && !card.hidden ? Math.max(0, Math.round(card.getBoundingClientRect().top)) : 0;
+  const bottom = price ? Math.min(window.innerHeight, Math.round(price.getBoundingClientRect().bottom)) : top + 120;
+  fx.style.top = top + 'px';
+  // The strip (and its confetti) is confined to the player card + price card band; team cards are never covered.
+  fx.style.height = Math.max(48, bottom - top) + 'px';
 }
 s.on('sold', d => {
   const html = '<b>SOLD</b> ' + esc(d.name) + ' to ' + esc(d.team) + ' for ₹' + d.price;
   if (!(feed.length && feed[feed.length - 1].kind === 'sale' && feed[feed.length - 1].html === html)) pushFeed({ kind: 'sale', html }, true);
-  clearTimeout(unsoldTimer);
-  const uf = $('unsoldFx'); if (uf) { uf.hidden = true; uf.classList.remove('show'); }
+  clearTimeout(unsoldTimer); clearTimeout(soldTimer);
+  const uf = $('unsoldFx'); if (uf) { uf.hidden = true; uf.classList.remove('show', 'fade'); }
   const fx = $('soldFx'); if (!fx) return;
-  const col = /^#[0-9a-f]{6}$/i.test(String(d.color || '')) ? d.color : '#ffc928';
+  placeBanner(fx);
+  const col = /^#[0-9a-f]{6}$/i.test(String(d.color || '')) ? d.color : '#F2B705';
   paintTeam(fx, col);
   $('soldName').textContent = d.name;
   $('soldMeta').textContent = (d.emoji ? d.emoji + ' ' : '') + d.team + ' · ' + fmt(d.price);
-  fx.hidden = false; fx.classList.remove('show'); void fx.offsetWidth; fx.classList.add('show');
+  fx.hidden = false; fx.classList.remove('show', 'fade'); void fx.offsetWidth; fx.classList.add('show');
   fireConfetti(col);
-  clearTimeout(soldTimer);
-  soldTimer = setTimeout(() => { fx.hidden = true; fx.classList.remove('show'); clearConfetti(); }, 2400);
+  playDhol();
+  fadeBanner(fx, clearConfetti);
 });
 s.on('unsold', d => {
-  clearTimeout(soldTimer);
-  const sf = $('soldFx'); if (sf) { sf.hidden = true; sf.classList.remove('show'); clearConfetti(); }
+  clearTimeout(soldTimer); clearTimeout(unsoldTimer);
+  const sf = $('soldFx'); if (sf) { sf.hidden = true; sf.classList.remove('show', 'fade'); clearConfetti(); }
   const fx = $('unsoldFx'); if (!fx) return;
+  placeBanner(fx);
   $('unsoldName').textContent = d.name;
   $('unsoldMeta').textContent = 'Base ' + fmt(d.base) + ' · back in Round 2';
-  fx.hidden = false; fx.classList.remove('show'); void fx.offsetWidth; fx.classList.add('show');
-  clearTimeout(unsoldTimer);
-  unsoldTimer = setTimeout(() => { fx.hidden = true; fx.classList.remove('show'); }, 1900);
+  fx.hidden = false; fx.classList.remove('show', 'fade'); void fx.offsetWidth; fx.classList.add('show');
+  fadeBanner(fx);
 });
 let toastTimer;
 function toast(text) { const el = $('toast'); el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2200); }
@@ -947,47 +2064,105 @@ function toast(text) { const el = $('toast'); el.textContent = text; el.hidden =
 function renderAll() {
   renderHeader();
   if (!S) return;
-  $('viewLobby').hidden = S.phase !== 'lobby';
-  $('viewLive').hidden = S.phase !== 'live';
-  $('viewPick').hidden = S.phase !== 'pick';
-  $('viewDone').hidden = S.phase !== 'done';
-  $('dockWrap').hidden = S.phase === 'lobby';
-  if (S.phase === 'lobby') renderLobby();
-  if (S.phase === 'live') renderLive();
-  if (S.phase === 'pick') renderPick();
-  if (S.phase === 'done') renderDone();
+  const showResults = !!(frozenActive && frozenResult);
+  const lobbyLike = !showResults && (S.phase === 'lobby' || S.phase === 'done');
+  $('viewLobby').hidden = !lobbyLike;
+  $('viewLive').hidden = showResults || S.phase !== 'live';
+  $('viewPick').hidden = showResults || S.phase !== 'pick';
+  $('viewDone').hidden = !showResults;
+  $('dockWrap').hidden = showResults || lobbyLike;
+  if (showResults) renderDone();
+  else if (lobbyLike) renderLobby();
+  else if (S.phase === 'live') renderLive();
+  else if (S.phase === 'pick') renderPick();
+  // Tagline + torana belong to the lobby and results; during the auction only a 4px torana strip stays.
+  document.body.classList.toggle('inAuction', !showResults && !lobbyLike && (S.phase === 'live' || S.phase === 'pick'));
   renderSquads(); renderUnsold(); renderTabCounts(); renderDock();
   if (sheetOpen) positionSheet();
   renderHub();
+  renderPresence();
 }
 function renderHeader() {
   if (!S) return;
+  if (frozenActive && frozenResult) { setText($('roundInfo'), frozenLast ? 'Last results' : 'Auction complete'); return; }
   const eta = S.phase === 'live' ? etaText() : '';
-  setText($('roundInfo'), S.phase === 'live' ? ('R' + S.round + ' · ' + (S.remaining === 0 ? 'Last player' : S.remaining + ' left') + (eta ? ' · ' + eta : '')) : S.phase === 'pick' ? 'Pick phase' : S.phase === 'done' ? 'Auction done' : 'Lobby');
+  setText($('roundInfo'), S.phase === 'live' ? ('R' + S.round + ' · ' + (S.remaining === 0 ? 'Last player' : S.remaining + ' left') + (eta ? ' · ' + eta : '')) : S.phase === 'pick' ? 'Pick phase' : S.phase === 'done' ? 'Auction complete' : 'Lobby');
+}
+function queueCountdownText(q) {
+  if (!q || !q.you) return '0:00';
+  const left = q.you.offerUntil ? q.you.offerUntil - Date.now() : (q.you.offerLeft || 0);
+  return fmtTime(Math.max(0, left));
+}
+function queuePanelHtml(q) {
+  if (!q) return '';
+  const entries = Array.isArray(q.entries) ? q.entries : [];
+  const rows = entries.length ? entries.map(e => {
+    const tags = (e.you ? '<span class="qTag">YOU</span>' : '') +
+      (e.offered ? '<span class="qTag">Confirming</span>' : '') +
+      (e.skipped ? '<span class="qTag skip">Skipped</span>' : '') +
+      (!e.online ? '<span class="qTag off">Away</span>' : '');
+    return '<div class="queueRow"><span class="qPos">#' + e.pos + '</span><span class="qName">' + esc(e.name || 'Player') + '</span>' + tags + '</div>';
+  }).join('') : '<div class="queueHint">Queue is empty — join to go first.</div>';
+  const offer = q.you && q.you.offered
+    ? '<div class="queueHint">Your captain offer ends in <b id="queueOfferLeft">' + queueCountdownText(q) + '</b></div>' : '';
+  return '<div class="queueHead"><span>Captain queue</span><span>' + entries.length + ' waiting</span></div>' +
+    '<div class="queueList">' + rows + '</div>' + offer;
 }
 function renderLobby() {
-  const sig = JSON.stringify([S.teams.map(t => [t.name, t.color, t.emoji, t.cap]), seat, idEditing, idEditing ? identity : null]);
+  const closedResults = S.phase === 'done';
+  const sig = JSON.stringify([S.phase, S.teams.map(t => [t.name, t.color, t.emoji, t.cap]), seat, idEditing, idEditing ? identity : null, QUEUE]);
   if (sig === lastLobby) return;
   lastLobby = sig;
   const n = S.teams.length;
-  $('viewLobby').querySelector('.lobbyCard').classList.toggle('identifying', idEditing);
-  $('idForm').hidden = !idEditing;
-  if (idEditing) { setText($('lobbyTitle'), 'Pick your team identity'); $('lobbyActions').innerHTML = ''; syncIdentityUi(); return; }
-  let title = 'Waiting for captains', text = 'Join as a captain or watch the auction.', actions = '';
+  const card = $('viewLobby').querySelector('.lobbyCard');
+  const editing = idEditing && !closedResults;
+  const qp = $('queuePanel');
+  card.classList.toggle('identifying', editing);
+  $('idForm').hidden = !editing;
+  if (closedResults) {
+    if (qp) { qp.hidden = true; qp.innerHTML = ''; }
+    setText($('lobbyTitle'), 'Auction complete');
+    setText($('lobbyText'), 'Start a new auction or join the lobby.');
+    const actions = '<button class="primaryBtn" type="button" onclick="leaveResults(\'new\')">Start a new auction</button><button class="outlineBtn gold" type="button" onclick="leaveResults(\'join\')">Join Lobby</button>';
+    if ($('lobbyActions').innerHTML !== actions) $('lobbyActions').innerHTML = actions;
+    return;
+  }
+  if (editing) {
+    if (qp) { qp.hidden = true; qp.innerHTML = ''; }
+    setText($('lobbyTitle'), 'Pick your team identity');
+    $('lobbyActions').innerHTML = '';
+    syncIdentityUi();
+    return;
+  }
+  const q = QUEUE && QUEUE.phase === 'lobby' ? QUEUE : null;
+  const you = q && q.you ? q.you : null;
+  if (qp) { qp.innerHTML = queuePanelHtml(q); qp.hidden = !q; }
+  let title = 'Waiting for captains', text = 'Join the queue to captain or watch the auction.', actions = '';
   if (seat >= 0) {
     const my = S.teams[seat];
     title = "You're Captain " + (seat + 1);
     text = my ? teamEmoji(my, seat) + ' ' + my.name + ' · ' : '';
     text += n < 2 ? 'Waiting for the other captain…' : 'Starting the auction…';
     if (my && n < 2) actions = '<button class="primaryBtn" type="button" onclick="openIdentity()">Edit team</button>';
+  } else if (n >= 2) {
+    title = 'Auction starting…'; text = 'Both captains are in.';
+  } else if (you && you.offered) {
+    title = 'Your turn to captain!';
+    text = 'Confirm within 60s or skip — your offer is at the top of the queue.';
+    actions = '<button class="primaryBtn" type="button" onclick="openIdentity()">Confirm captain</button><button class="outlineBtn" type="button" onclick="skipQueueOffer()">Skip</button>';
+  } else if (you && you.inQueue) {
+    title = 'In the queue — #' + you.pos;
+    text = you.skipped ? 'You skipped this lobby — you are at the back for the next one.' : 'Next two in line become captains when spots open.';
+    actions = '<button class="outlineBtn" type="button" onclick="leaveQueueNow()">Leave queue</button>';
   } else if (n === 0) {
-    text = 'Be one of the two captains, or wait to watch.';
-    actions = '<button class="primaryBtn" type="button" onclick="beCaptain()">Be a captain</button>';
+    title = 'Waiting for captains';
+    text = 'Join the queue to captain — the next two in line start the auction. Or watch.';
+    actions = '<button class="primaryBtn" type="button" onclick="joinQueueNow()">Join queue</button>';
   } else if (n === 1) {
     title = teamEmoji(S.teams[0], 0) + ' ' + S.teams[0].name + ' is waiting';
-    text = 'Be the second captain to start the auction.';
-    actions = '<button class="primaryBtn" type="button" onclick="beCaptain()">Be a captain</button>';
-  } else { title = 'Auction starting…'; text = 'Both captains are in.'; }
+    text = 'Join the queue to captain and be second in — or watch the auction.';
+    actions = '<button class="primaryBtn" type="button" onclick="joinQueueNow()">Join queue</button>';
+  }
   setText($('lobbyTitle'), title); setText($('lobbyText'), text);
   if ($('lobbyActions').innerHTML !== actions) $('lobbyActions').innerHTML = actions;
 }
@@ -996,6 +2171,8 @@ function renderLive() {
   renderTeams();
   const p = S.cur;
   setText($('pname'), p.name);
+  // Keep the 20px name for normal names; long ones step down so a full 20-character name still fits at 320px.
+  $('pname').classList.toggle('long', Array.from(String(p.name)).length > 16);
   const bs = p.name + '|' + p.role + '|' + p.foreign + '|' + p.base + '|' + (stars.has(p.name) ? '1' : '0');
   if (bs !== lastBadges) {
     lastBadges = bs;
@@ -1006,9 +2183,7 @@ function renderLive() {
     const av = $('avatar'); av.textContent = initials(p.name); av.style.setProperty('--rc', rm.color);
     $('badges').innerHTML = '<span class="badge role">' + rm.icon + ' ' + esc(roleLabel(p.role)) + '</span>' +
       (p.foreign ? '<span class="badge foreign">Foreign</span>' : '<span class="badge local">Local</span>') +
-      '<span class="badge base">Base ' + fmt(p.base) + '</span>' +
-      (p.base >= 800 ? '<span class="badge starBadge">★ STAR</span>' : '') +
-      (stars.has(p.name) ? '<span class="badge wish">★ your pick</span>' : '');
+      '<span class="badge base">Base ' + fmt(p.base) + '</span>';
   }
   if (p.name !== shownPlayer) { shownPlayer = p.name; slideInPlayer(); }
   const facts = [['nickname', 'Nickname', p.nickname], ['experience', 'Experience', p.experience], ['performance', 'Previous performance', p.performance], ['skills', 'Skills', p.skills]].filter(f => String(f[2] || '').trim());
@@ -1024,9 +2199,10 @@ function renderLive() {
   const newPlayer = p.name !== pricePlayer;
   if (newPlayer || S.price !== shownPrice) { if (newPlayer) pricePlayer = p.name; setPrice(S.price, !newPlayer); }
   const lead = $('lead');
-  setText(lead, S.preview ? 'Next up: ' + S.preview.name : S.lead === null ? 'No bids yet' : (S.lead === seat ? 'You are leading' : S.teams[S.lead].name + ' leads'));
-  lead.className = 'lead' + (!S.preview && S.lead === seat ? ' good' : !S.preview && S.lead !== null ? ' bad' : '');
-  lead.style.color = S.preview ? '' : S.lead === null ? '' : teamColor(S.teams[S.lead], S.lead);
+  const opening = !!(S.opening || S.bidOpen === false);
+  setText(lead, opening ? 'Bidding opens shortly' : S.lead === null ? 'No bids yet' : (S.lead === seat ? 'You are leading' : S.teams[S.lead].name + ' leads'));
+  lead.className = 'lead' + (!opening && S.lead === seat ? ' good' : !opening && S.lead !== null ? ' bad' : '');
+  lead.style.color = opening || S.lead === null ? '' : teamColor(S.teams[S.lead], S.lead);
   const panel = $('pricePanel');
   if (S.lead !== lastLead) {
     const prevLead = lastLead; lastLead = S.lead;
@@ -1057,42 +2233,63 @@ function renderTeams() {
     setClass(card, 'oppLead', leading && ti !== seat);
     setClass(card, 'me', ti === seat);
     const count = t.squadCount == null ? t.squad.length : t.squadCount;
-    const full = count >= 15;
+    const full = count >= squadMaxOf();
     setText($('tEmoji' + slot), teamEmoji(t, ti));
     setText($('tName' + slot), t.name);
+    $('tName' + slot).classList.toggle('long', Array.from(String(t.name || '')).length > 13);
+    $('tName' + slot).title = t.name || '';
     $('tYou' + slot).hidden = ti !== seat;
-    $('tOff' + slot).hidden = t.online;
+    // Online / away / open with a live timer (server thresholds, ticked locally).
+    const st = liveTeamState(t);
+    const stateEl = $('tState' + slot);
+    if (stateEl) {
+      const label = st === 'online' ? '' : st === 'away' ? 'away ' + fmtTime(liveOffline(t)) : (t.left ? 'left' : 'open');
+      if (stateEl.textContent !== label) stateEl.textContent = label;
+      stateEl.className = 'tState' + (st === 'online' ? '' : ' ' + st);
+      stateEl.hidden = st === 'online';
+    }
+    const offEl = $('tOff' + slot);
+    if (offEl) { offEl.hidden = st !== 'open'; offEl.textContent = t.left ? 'left' : 'seat open'; }
     setText($('tPurse' + slot), fmt(t.budget));
     setText($('tMax' + slot), full ? '—' : 'Max ' + fmt(t.max));
-    setText($('tSquad' + slot), full ? 'Squad full' : 'Squad ' + count + '/15');
-    setText($('tNeed' + slot), full ? '15/15' : 'Need ' + (t.need == null ? Math.max(0, 12 - t.squad.length) : t.need));
+    setText($('tSquad' + slot), full ? 'Squad full' : 'Squad ' + count + '/' + squadMaxOf());
+    setText($('tNeed' + slot), full ? squadMaxOf() + '/' + squadMaxOf() : 'Need ' + (t.need == null ? Math.max(0, squadMinOf() - t.squad.length) : t.need));
   }
 }
 function bidInfo() {
   const p = S && S.cur;
   const label = p ? (S.lead === null ? 'BID ' + fmt(p.base) : '+' + fmt(S.next - S.price)) : 'BID';
   const idle = { label, disabled: true, hint: '', hintClass: 'muted' };
-  if (S && S.phase === 'live' && S.preview) return { label: 'Next up…', disabled: true, hint: 'Next up: ' + S.preview.name + ' — bidding opens shortly', hintClass: 'muted' };
   if (!S || S.phase !== 'live' || !p) return idle;
+  if (S.opening || S.bidOpen === false) {
+    const sec = Math.max(0, Math.ceil(Math.max(0, ends - Date.now()) / 1000));
+    return { label, disabled: true, hint: 'Bidding opens in ' + sec + 's', hintClass: 'muted' };
+  }
+  // Pause is handled before the spectator check so everyone is told who froze the clock.
+  if (S.paused) {
+    const who = 'Paused by ' + S.paused;
+    if (resumeCount > 0) return { label: 'Resume in ' + resumeCount + '…', disabled: true, hint: who + ' — restarting', hintClass: 'good' };
+    if (seat < 0 || !S.teams[seat]) return { label: who, disabled: true, hint: who, hintClass: 'warn' };
+    return { label: 'Resume', disabled: false, hint: who + ' — tap Resume to restart', hintClass: 'good' };
+  }
   const t = S.teams[seat];
   if (seat < 0 || !t) return { label, disabled: true, hint: 'Watching — only captains can bid', hintClass: 'muted' };
   if (!s.connected) return { label, disabled: true, hint: 'Reconnecting — bids are paused', hintClass: 'warn' };
-  if (S.paused) {
-    const who = 'Paused by ' + S.paused;
-    // While paused the big bottom button is the captain's Resume control (3-2-1 restart); spectators are told
-    // who paused, and the other captain waits until the 2-minute grace has passed.
-    if (resumeCount > 0) return { label: 'Resume in ' + resumeCount + '…', disabled: true, hint: who + ' — restarting', hintClass: 'good' };
-    if (seat < 0) return { label: who, disabled: true, hint: who, hintClass: 'warn' };
-    if (!S.canResume) { const off = S.teams.find(t => t && !t.online); return { label: 'Waiting for ' + (off ? off.name : (S.pausedFor || 'the other captain')), disabled: true, hint: who + ' — resume unlocks after 2 minutes', hintClass: 'warn' }; }
-    return { label: 'Resume', disabled: false, hint: who + ' — tap Resume to restart', hintClass: 'good' };
-  }
-  if (S.lead === seat) return { label, disabled: true, hint: "You're leading", hintClass: 'good' };
+  // A captain who is leading can never bid again — no exception for an away/open opponent.
+  const opp = S.teams[1 - seat];
+  const oppAway = !!opp && liveTeamState(opp) !== 'online';
+  const winHint = 'Opponent away. You win if no one bids.';
+  if (S.lead === seat) return { label: "You're leading · " + fmt(S.price), disabled: true, hint: oppAway ? winHint : "You're leading", hintClass: oppAway ? 'muted' : 'good' };
   if (pendingBid) return { label, disabled: true, hint: 'Sending bid…', hintClass: 'muted' };
   const why = t.why || '';
-  const reasons = { foreign: 'Foreign limit reached (8/8)', purse: 'Not enough purse for the next bid', reserve: 'Keep reserve for 12 players — max bid ' + fmt(t.max), squad_full: 'Squad full', limit: "Can't bid at this price" };
+  const fmax = S.foreignMax != null ? S.foreignMax : 8;
+  const reasons = { foreign: 'Foreign limit reached (' + (t.foreignCount || 0) + '/' + fmax + ')', purse: 'Not enough purse for the next bid', reserve: 'Keep reserve for 12 players — max bid ' + fmt(t.max), squad_full: 'Squad full', limit: "Can't bid at this price" };
   if (!t.can || why) return { label, disabled: true, hint: reasons[why] || 'Max bid ' + fmt(t.max) + ' reached', hintClass: 'bad' };
-  const hint = S.lead === null ? 'Opening bid ' + fmt(p.base) : (iBid ? 'Outbid — tap to bid back' : 'Opponent leading — tap to bid');
-  return { label, disabled: false, hint, hintClass: S.lead === null ? 'warn' : 'bad' };
+  // "Outbid" only shows when the opponent leads (they overtook my bid).
+  const hint = S.lead === null
+    ? (oppAway ? winHint : 'Opening bid ' + fmt(p.base))
+    : (iBid ? 'Outbid — tap to bid back' : 'Opponent leading — tap to bid');
+  return { label, disabled: false, hint, hintClass: S.lead === null ? (oppAway ? 'good' : 'warn') : 'bad' };
 }
 function setHint(text, cls) {
   const h = $('bidHint');
@@ -1103,15 +2300,14 @@ function setHint(text, cls) {
 function renderLiveStatus() {
   if (!S || S.phase !== 'live') { $('pauseBtn').hidden = true; $('cancelBtn').hidden = true; $('pauseConfirm').hidden = true; return; }
   const t = S.teams[seat];
-  // Pause is a small header icon for captains; it greys out and shows how many pauses are left (0 when spent).
-  const used = !t || t.pauses <= 0;
+  // Pause is a small header icon for captains. Pausing is unlimited; either captain can resume.
   const btn = $('pauseBtn');
   btn.hidden = seat < 0 || !t;
-  btn.disabled = !!S.paused || used;
-  btn.innerHTML = '⏸' + (t && t.pauses <= 1 ? '<i class="pcnt">' + Math.max(0, t.pauses) + '</i>' : '');
-  btn.setAttribute('aria-label', used ? 'Pause the auction (no pauses left)' : 'Pause the auction (' + t.pauses + ' left)');
-  btn.title = used ? 'Pause (0)' : 'Pause (' + t.pauses + ')';
-  $('cancelBtn').hidden = !(seat >= 0 && !!S.paused && cancelReady);
+  btn.disabled = !!S.paused;
+  btn.innerHTML = '⏸ Pause';
+  btn.setAttribute('aria-label', S.paused ? 'Auction paused' : 'Pause the auction');
+  btn.title = S.paused ? 'Auction paused' : 'Pause the auction';
+  $('cancelBtn').hidden = true;
   $('pauseConfirm').hidden = !pauseConfirmOpen;
 }
 function pickBid() {
@@ -1151,13 +2347,14 @@ function renderDock() {
   setHint(b.hint, b.hintClass);
 }
 function renderTabCounts() {
-  if (!S) return;
-  setText($('squadCount'), String(S.teams.length));
-  setText($('unsoldCount'), String(S.unsold.length));
+  const D = dataState();
+  if (!D) return;
+  setText($('squadCount'), String(Array.isArray(D.teams) ? D.teams.length : 0));
+  setText($('unsoldCount'), String(Array.isArray(D.unsold) ? D.unsold.length : 0));
 }
 function renderPick() {
   const t = S.teams[seat];
-  const canPick = !!t && t.squad.length < 12;
+  const canPick = !!t && t.squad.length < squadMinOf();
   const pickable = t && S.pickTurn === seat && t.pickable ? t.pickable : [];
   let info;
   if (seat < 0) info = 'Captains are filling their squads.';
@@ -1165,7 +2362,7 @@ function renderPick() {
   else if (S.pickTurn != null && S.pickTurn !== seat) {
     const opp = S.teams[S.pickTurn];
     info = opp && !opp.online ? 'Opponent offline — waiting to reconnect or cancel.' : 'Waiting for ' + (opp ? opp.name : 'opponent') + ' to pick…';
-  } else if (!canPick || !pickable.length) info = t.squad.length >= 12 ? 'Your squad is complete. Waiting for the other captain.' : 'No more unsold players can be added to your squad.';
+  } else if (!canPick || !pickable.length) info = t.squad.length >= squadMinOf() ? 'Your squad is complete. Waiting for the other captain.' : 'No more unsold players can be added to your squad.';
   else info = 'You need ' + (12 - t.squad.length) + ' more player' + (12 - t.squad.length === 1 ? '' : 's') + ' — tap one at base price.';
   setText($('pickInfo'), info);
   const sig = JSON.stringify([S.unsold.map(x => [x.name, x.base, x.role, x.foreign]), seat, S.pickTurn, pickable]);
@@ -1176,46 +2373,136 @@ function renderPick() {
   $('pickCancel').hidden = !(seat >= 0 && cancelReady);
 }
 function renderDone() {
-  const counts = S.teams.map(t => t.name + ' ' + t.squad.length).join(' · ');
-  setText($('doneText'), counts + ' · ' + S.unsold.length + ' unsold');
-  $('newAuctionBtn').hidden = seat < 0;
-  const aw = S.awards;
+  const R = frozenResult || (S && S.result) || null;
+  if (!R || !Array.isArray(R.teams)) return;
+  const sig = JSON.stringify([R.id, frozenLast, newLobbyBanner]);
+  $('lastResultsTag').hidden = !frozenLast;
+  $('newLobbyBanner').hidden = !newLobbyBanner;
+  if (sig === lastDoneRenderSig) return;
+  lastDoneRenderSig = sig;
+  setText($('doneTitle'), 'Auction complete');
+  const counts = R.teams.map(t => t.name + ' ' + (Array.isArray(t.squad) ? t.squad.length : 0)).join(' · ');
+  setText($('doneText'), counts + ' · ' + (Array.isArray(R.unsold) ? R.unsold.length : 0) + ' unsold');
+  const buys = Array.isArray(R.topBuys) ? R.topBuys : (Array.isArray(R.soldLog) ? R.soldLog.slice().sort((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3) : []);
+  const buysHtml = buys.length ? '<span class="tbTitle">Top buys</span>' + buys.map(a =>
+    '<span class="tbChip">' + esc((a.emoji ? a.emoji + ' ' : '') + a.name + ' · ' + fmt(a.price)) + '</span>').join('') : '';
+  $('topBuys').innerHTML = buysHtml;
+  $('topBuys').hidden = !buysHtml;
+  const aw = R.awards || null;
   const rows = aw ? [
     ['💰', 'Costliest buy', aw.costliest, a => esc(a.name) + ' <i>' + esc(a.emoji || '') + ' ' + esc(a.team) + ' · ' + fmt(a.price) + '</i>'],
     ['💎', 'Best bargain', aw.bargain, a => esc(a.name) + ' <i>' + esc(a.emoji || '') + ' ' + esc(a.team) + ' · ' + fmt(a.price) + ' · base ' + fmt(a.base) + '</i>'],
     ['⚔️', 'Longest bid war', aw.war, a => a.bids > 0 ? esc(a.name) + ' <i>' + esc(a.emoji || '') + ' ' + esc(a.team) + ' · ' + a.bids + ' bid' + (a.bids === 1 ? '' : 's') + '</i>' : '<i>No bid wars — base-price buys</i>']
   ].map(([ico, label, a, txt]) => {
     if (!a) return '';
-    const col = /^#[0-9a-f]{6}$/i.test(String(a.color || '')) ? a.color : '#ffc928';
+    const col = /^#[0-9a-f]{6}$/i.test(String(a.color || '')) ? a.color : '#F2B705';
     return '<div class="award" style="--tc:' + col + '"><span class="awIco" aria-hidden="true">' + ico + '</span><span class="awBody"><span class="awLabel">' + label + '</span><span class="awMain">' + txt(a) + '</span></span></div>';
   }).join('') : '';
-  if (rows !== lastAwards) { lastAwards = rows; $('awards').innerHTML = rows; $('awards').hidden = !rows; }
+  $('awards').innerHTML = rows; $('awards').hidden = !rows;
 }
+// "Watching (n)": spectators with online dots. Seat actions (hand over / leave / take over) live in the
+// Squads panel "⋯" menu so the list stays a clean read-out.
+function watchRowHtml() {
+  const D = dataState();
+  const vs = D && Array.isArray(D.viewers) ? D.viewers : [];
+  const rows = vs.length ? vs.map(v => (
+    '<div class="watchRow"><span class="dot' + (v.online === false ? ' away' : '') + '"></span><span class="wName">' + esc(v.name) + '</span></div>'
+  )).join('') : '<div class="watchRow"><span class="dot open"></span><span class="wName">No watchers yet</span></div>';
+  return '<div class="watchHead">Watching (' + vs.length + ')</div>' + rows;
+}
+let collapsedRoles = new Set();
 function renderSquads() {
-  if (S.phase === 'lobby') return;
-  const roles = ['BAT', 'WK', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
+  const D = dataState();
+  if (!D || D.phase === 'lobby' || !Array.isArray(D.teams)) return;
   const html = teamOrder().map(i => {
-    const t = S.teams[i];
-    const groups = roles.map(r => {
-      const a = t.squad.filter(x => x.role === r);
+    const t = D.teams[i]; if (!t) return '';
+    const groups = ROLES.map(r => {
+      // Same order as the poster: role order, then the amount paid (biggest first).
+      const a = (t.squad || []).filter(x => normRole(x.role) === r)
+        .sort((x, y) => (y.price || 0) - (x.price || 0) || String(x.name || '').localeCompare(String(y.name || '')));
       if (!a.length) return '';
-      return '<div class="roleGroup">' + esc(roleLabel(r)) + ' (' + a.length + ')</div>' + a.map(x => '<div class="squadLine"><span>' + esc(x.name) + '</span><span>' + fmt(x.price) + '</span></div>').join('');
+      const key = i + ':' + r, openList = !collapsedRoles.has(key);
+      return '<button class="roleGroupBtn" type="button" data-role-group="' + esc(key) + '" aria-expanded="' + openList + '"><span class="rgChev" aria-hidden="true">▾</span>' + esc(roleLabel(r)) + ' (' + a.length + ')</button>' +
+        '<div class="roleList"' + (openList ? '' : ' hidden') + '>' + a.map(x => '<div class="squadLine"><span>' + esc(x.name) + '</span><span>' + fmt(x.price) + '</span></div>').join('') + '</div>';
     }).join('');
     const col = teamColor(t, i);
-    return '<div class="box" style="--tc:' + col + '"><div class="squadHead"><span class="teamBadge">' + esc(teamEmoji(t, i)) + '</span><b>' + esc(t.name) + '</b>' + (i === seat ? '<span class="tag">YOU</span>' : '') + '</div>' +
-      '<div class="squadStats">Left ' + fmt(t.budget) + ' · Spent ' + fmt(10000 - t.budget) + ' · Foreign ' + (t.foreignCount == null ? t.squad.filter(x => x.foreign).length : t.foreignCount) + '/8 · ' + (t.squadCount == null ? t.squad.length : t.squadCount) + '/15</div>' + groups +
-      (S.phase === 'done' ? '<button class="shareBtn" type="button" onclick="shareTeam(' + i + ')">Share team</button>' : '') + '</div>';
-  }).join('') || '<p class="muted">No teams yet.</p>';
-  if (html !== lastSquads) {
-    lastSquads = html;
-    const pane = $('paneSquads'), st = pane.scrollTop;
-    $('teams').innerHTML = html;
-    pane.scrollTop = st;
+    const spentAmt = t.spent != null ? t.spent : 10000 - t.budget;
+    const fc = t.foreignCount == null ? (t.squad || []).filter(x => x.foreign).length : t.foreignCount;
+    const fmax = t.foreignMax != null ? t.foreignMax : (S && S.foreignMax != null ? S.foreignMax : 8);
+    const st = liveTeamState(t);
+    const stLabel = st === 'online' ? 'online' : st === 'away' ? 'away ' + fmtTime(liveOffline(t)) : (t.left ? 'left' : 'open');
+    const dot = '<span class="stDot' + (st === 'online' ? '' : ' ' + st) + '" aria-hidden="true"></span>';
+    return '<div class="box" style="--tc:' + col + '"><div class="squadHead">' + dot + '<span class="teamBadge">' + esc(teamEmoji(t, i)) + '</span><b>' + esc(t.name) + '</b>' + (i === seat ? '<span class="tag">YOU</span>' : '') + '<span class="tState' + (st === 'online' ? '' : ' ' + st) + '">' + esc(stLabel) + '</span></div>' +
+      '<div class="squadStats">Left ' + fmt(t.budget) + ' · Spent ' + fmt(spentAmt) + ' · Foreign ' + fc + '/' + fmax + ' · ' + (t.squadCount == null ? (t.squad || []).length : t.squadCount) + '/' + squadMaxOf(D) + '</div>' + groups +
+      (D.phase === 'done' ? '<button class="shareBtn" type="button" onclick="shareTeam(' + i + ')">Share team</button>' : '') + '</div>';
+  }).join('');
+  const full = (html || '<p class="muted">No teams yet.</p>') + watchRowHtml();
+  if (full !== lastSquads) {
+    lastSquads = full;
+    const body = $('squadsBody'), st = body ? body.scrollTop : 0;
+    $('teams').innerHTML = full;
+    if (body) body.scrollTop = st;
   }
+  renderPaneMenu();
 }
+$('teams').addEventListener('click', e => {
+  const b = e.target.closest('button[data-role-group]'); if (!b) return;
+  const k = b.dataset.roleGroup;
+  if (collapsedRoles.has(k)) collapsedRoles.delete(k); else collapsedRoles.add(k);
+  lastSquads = ''; renderSquads();
+});
+// Presence banners: self reconnecting bar, take-over bar, and the "you missed N players" summary.
+function renderSeatBanner() {
+  const el = $('seatBanner'); if (!el) return;
+  if (!S || (S.phase !== 'live')) { el.hidden = true; el.innerHTML = ''; takeOverAsk = -1; return; }
+  const tk = S.takeover;
+  const openIdx = [0, 1].find(i => S.teams[i] && liveTeamState(S.teams[i]) === 'open');
+  if (openIdx == null || seat >= 0) takeOverAsk = -1;
+  let html = '';
+  if (seat < 0) {
+    if (tk) html = '<span>' + esc(tk.byName) + ' is claiming ' + esc((S.teams[tk.seat] || {}).name || '') + ' · ' + Math.ceil((tk.left || 0) / 1000) + 's</span>';
+    else if (openIdx != null && takeOverAsk === openIdx) html = '<span class="confirmRow"><b>Take this seat?</b><button class="primaryBtn" type="button" onclick="takeOverSeat(' + openIdx + ')">Take seat</button><button class="outlineBtn" type="button" onclick="cancelTakeOver()">Cancel</button></span>';
+    else if (openIdx != null) html = '<span>' + esc(S.teams[openIdx].name) + "'s seat is open</span><button class=\"primaryBtn\" type=\"button\" onclick=\"takeOverAskSeat(" + openIdx + ")\">Take over</button>";
+  } else if (tk && tk.seat !== seat) {
+    html = '<span>' + esc(tk.byName) + ' wants ' + esc((S.teams[tk.seat] || {}).name || '') + ' · ' + Math.ceil((tk.left || 0) / 1000) + 's</span><button class="primaryBtn" type="button" onclick="approveTakeover()">Approve</button><button class="outlineBtn" type="button" onclick="denyTakeover()">Deny</button>';
+  }
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.hidden = !html;
+}
+function renderPresence() {
+  const rb = $('reconnectBanner');
+  if (rb) {
+    const show = !!(S && seat >= 0 && !s.connected && S.phase !== 'done');
+    rb.hidden = !show;
+    if (show) rb.textContent = 'Reconnecting — your seat is held' + (droppedAt ? ' (' + fmtTime(Date.now() - droppedAt) + ')' : '');
+  }
+  const mb = $('missedBanner');
+  if (mb) {
+    const show = missedCount > 0;
+    const names = missedNames.slice(0, 3).join(', ') + (missedNames.length > 3 ? '…' : '');
+    const html = show ? '<span>You missed ' + missedCount + ' player' + (missedCount === 1 ? '' : 's') + (names ? ': ' + esc(names) : '') + '</span><button class="outlineBtn" type="button" onclick="dismissMissed()">Dismiss</button>' : '';
+    if (mb.innerHTML !== html) mb.innerHTML = html;
+    mb.hidden = !show;
+  }
+  renderSeatBanner();
+}
+function dismissMissed() { missedCount = 0; missedNames = []; renderPresence(); }
+function takeOverSeat(i) { takeOverAsk = -1; s.emit('takeOver', i, res => { if (res && res.ok === false) toast(res.reason === 'pending' ? 'A take-over is already pending.' : 'That seat is not open.'); }); }
+function takeOverAskSeat(i) { takeOverAsk = i; renderSeatBanner(); }
+function cancelTakeOver() { takeOverAsk = -1; renderSeatBanner(); }
+function approveTakeover() { s.emit('approveTakeover'); }
+function denyTakeover() { s.emit('denyTakeover'); }
+function reclaimSeat() { s.emit('reclaimSeat'); }
+function handOverAsk(id) { handOverId = id; leaveSeatOpen = false; renderSquads(); }
+function cancelHandOver() { handOverId = ''; renderSquads(); }
+function handOverDo(id) { handOverId = ''; s.emit('handOver', id, res => { if (res && res.ok === false) toast('That spectator is no longer here.'); }); renderSquads(); }
+function leaveAsk() { leaveSeatOpen = true; handOverId = ''; renderSquads(); }
+function leaveCancel() { leaveSeatOpen = false; renderSquads(); }
+function leaveDo() { leaveSeatOpen = false; s.emit('leaveSeat'); renderSquads(); }
 function renderUnsold() {
-  if (S.phase === 'lobby') return;
-  const html = S.unsold.length ? S.unsold.map(x => '<div class="unsoldRow"><b>' + esc(x.name) + '</b><span>' + esc(roleLabel(x.role)) + ' · ' + fmt(x.base) + '</span></div>').join('') : '<p class="muted">No unsold players yet.</p>';
+  const D = dataState();
+  if (!D || D.phase === 'lobby' || !Array.isArray(D.unsold)) return;
+  const html = D.unsold.length ? D.unsold.map(x => '<div class="unsoldRow"><b>' + esc(x.name) + '</b><span>' + esc(roleLabel(x.role)) + ' · ' + fmt(x.base) + '</span></div>').join('') : '<p class="muted">No unsold players yet.</p>';
   if (html !== lastUnsold) {
     lastUnsold = html;
     const pane = $('paneUnsold'), st = pane.scrollTop;
@@ -1244,12 +2531,12 @@ function updateTimer() {
   }
   const once = dur > 5000 && remain <= 5000, twice = dur > 3000 && remain <= 3000;
   setText(clock, String(sec));
-  // 3-second "next up" preview between players: the ring counts 3-2-1, bidding is not open yet.
-  if (S.preview) {
-    setText(call, 'Next up!');
-    call.hidden = false;
+  // Short SOLD/UNSOLD beat: the next player's real card is already visible, bids stay locked at most 2s.
+  if (S.opening || S.bidOpen === false) {
+    setText(call, '');
+    call.hidden = true;
     setClass(panel, 'count', false); setClass(panel, 'twice', false); setClass(panel, 'beat', false);
-    setHint('Next up: ' + S.preview.name + ' · bidding opens in ' + sec + 's', 'muted');
+    setHint('Bidding opens in ' + sec + 's', 'muted');
     return;
   }
   setText(call, twice ? 'Going twice!' : once ? 'Going once!' : '');
@@ -1258,11 +2545,15 @@ function updateTimer() {
 }
 function tick() {
   if (!S) return;
-  if (S.phase === 'live') updateTimer();
+  // Presence timers tick locally between server pushes; the server remains the source of truth.
+  renderPresence();
+  if (S.phase === 'live') { renderTeams(); updateTimer(); }
   if (S.phase === 'live' && S.paused && cancelEnds) {
     if (Date.now() >= cancelEnds) { cancelEnds = 0; cancelReady = true; renderLiveStatus(); renderDock(); }
     else { const b = bidInfo(); setHint(b.hint + ' · cancel ' + fmtTime(cancelEnds - Date.now()), b.hintClass); }
   }
+  const qleft = $('queueOfferLeft');
+  if (qleft && QUEUE && QUEUE.you && QUEUE.you.offered) setText(qleft, queueCountdownText(QUEUE));
   if (S.phase === 'pick') {
     const b = pickHint(); setHint(b.hint, b.cls); setText($('pickTimer'), b.timer || '');
     if (cancelEnds) {
@@ -1326,7 +2617,10 @@ $('pauseNo').onclick = closePauseConfirm;
 $('pauseYes').onclick = () => { closePauseConfirm(); s.emit('pause'); };
 $('cancelBtn').onclick = () => s.emit('cancel');
 $('pickCancel').onclick = () => s.emit('cancel');
-$('newAuctionBtn').onclick = () => s.emit('cancel');
+$('newAuctionBtn').onclick = () => leaveResults('new');
+$('joinLobbyBtn').onclick = () => leaveResults('join');
+$('bannerJoinBtn').onclick = () => leaveResults('join');
+$('closeResultsBtn').onclick = () => leaveResults('close');
 $('pickList').onclick = e => { const b = e.target.closest('button[data-name]'); if (b && !b.disabled) s.emit('pick', b.dataset.name); };
 
 const tabs = [...document.querySelectorAll('.tab')];
@@ -1344,14 +2638,17 @@ function positionSheet() {
   syncKbd();
   const sheet = $('sheet');
   if (!sheet || sheet.hidden) return;
+  // The tab bar height is published so every pane can pad its bottom by exactly that much.
+  const tabsEl = document.querySelector('.tabs');
+  const tabH = tabsEl ? Math.round(tabsEl.getBoundingClientRect().height) : 56;
+  document.documentElement.style.setProperty('--tabH', tabH + 'px');
   const dockTop = $('dockWrap').getBoundingClientRect().top;
   let top;
-  if (S && S.phase === 'live') top = $('pricePanel').getBoundingClientRect().bottom;
+  if (S && S.phase === 'live') top = $('playerCard').getBoundingClientRect().bottom;
   else if (S && S.phase === 'pick') top = document.querySelector('.pickHead').getBoundingClientRect().bottom + 6;
   else top = document.querySelector('.topbar').getBoundingClientRect().bottom + 8;
-  // One height for every pane: from the bottom edge of the price card down to the tabs, so Squads / Unsold / Chat
-  // always open exactly the same distance and cover the reaction row + Live buzz completely. In a short landscape
-  // drawer the chat log shrinks (body.tightSheet) rather than the sheet covering the price card.
+  // One height for every pane: from the bottom of the lot card down to the tabs. While a panel is open the team
+  // strip steps aside (body.panelOpen) so the panel gets all the remaining height — at least 40% of the screen.
   const avail = Math.floor(dockTop - top);
   document.body.classList.toggle('tightSheet', avail < 120);
   sheet.style.height = Math.max(84, avail) + 'px';
@@ -1367,6 +2664,9 @@ function syncViewport() {
 }
 function openSheet(name) {
   sheetOpen = name;
+  closePaneMenu();
+  closeChatMenu();
+  document.body.classList.add('panelOpen');
   $('sheet').hidden = false;
   tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.pane === name ? 'true' : 'false'));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.dataset.pane === name));
@@ -1374,11 +2674,136 @@ function openSheet(name) {
   if (name === 'chat') { chatUnread = 0; updateChatDot(); requestAnimationFrame(() => { const log = $('log'); log.scrollTop = log.scrollHeight; }); }
 }
 function closeSheet() {
-  sheetOpen = null; $('sheet').hidden = true;
+  sheetOpen = null;
+  closePaneMenu();
+  closeChatMenu();
+  document.body.classList.remove('panelOpen');
+  $('sheet').hidden = true;
   tabs.forEach(b => b.setAttribute('aria-selected', 'false'));
   document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
   syncKbd();
 }
+// Tapping the lot card collapses an open panel; a tab reopens it.
+$('playerCard').onclick = () => { if (sheetOpen) closeSheet(); };
+document.querySelectorAll('.paneChev').forEach(b => b.onclick = () => closeSheet());
+// ---- Squads "⋯" actions menu: Leave seat / Take over / Hand over, each with a confirm step ----
+let paneMenuOpen = false;
+function closePaneMenu() { paneMenuOpen = false; const m = $('squadsMenu'); if (m) m.hidden = true; const b = $('squadsMore'); if (b) b.setAttribute('aria-expanded', 'false'); }
+function paneMenuHtml() {
+  const D = dataState();
+  if (!D || D.phase !== 'live') return '';
+  const tk = S && S.takeover;
+  const openIdx = [0, 1].find(i => D.teams[i] && liveTeamState(D.teams[i]) === 'open');
+  const vs = Array.isArray(D.viewers) ? D.viewers : [];
+  if (seat >= 0) {
+    const myName = esc((D.teams[seat] || {}).name || 'my team');
+    if (tk && tk.seat === seat) {
+      return '<div class="menuHead">Seat request</div><div class="menuNote">' + esc(tk.byName) + ' wants to take ' + myName + "'s seat.</div>" +
+        '<button type="button" data-menu="approveTakeover" class="gold">Approve ' + esc(tk.byName) + '</button>' +
+        '<button type="button" data-menu="denyTakeover" class="danger">Deny ' + esc(tk.byName) + '</button>';
+    }
+    if (handOverId) {
+      const target = vs.find(v => v.sid === handOverId);
+      const nm = esc(target ? target.name : 'this watcher');
+      return '<div class="menuHead">Confirm</div><div class="menuNote">Hand over your seat to ' + nm + '?</div>' +
+        '<button type="button" data-menu="handOverDo" data-sid="' + esc(handOverId) + '" class="gold">Hand over to ' + nm + '</button>' +
+        '<button type="button" data-menu="cancelHandOver">Cancel</button>';
+    }
+    if (leaveSeatOpen) {
+      return '<div class="menuHead">Confirm</div><div class="menuNote">Leave this auction and free ' + myName + "'s seat?</div>" +
+        '<button type="button" data-menu="leaveDo" class="danger">Leave the auction</button>' +
+        '<button type="button" data-menu="leaveCancel">Stay</button>';
+    }
+    const rows = vs.length
+      ? vs.map(v => '<button type="button" data-menu="handOverAsk" data-sid="' + esc(v.sid) + '">Hand over to ' + esc(v.name) + '</button>').join('')
+      : '<div class="menuNote">No watchers to hand over to yet.</div>';
+    return '<div class="menuHead">My seat</div>' + rows +
+      '<button type="button" data-menu="leaveAsk" class="danger">Leave seat</button>';
+  }
+  if (openIdx != null) {
+    const nm = esc(D.teams[openIdx].name);
+    if (takeOverAsk === openIdx) {
+      return '<div class="menuHead">Confirm</div><div class="menuNote">Take over ' + nm + "'s seat?</div>" +
+        '<button type="button" data-menu="takeOverSeat" data-seat="' + openIdx + '" class="gold">Take over ' + nm + '</button>' +
+        '<button type="button" data-menu="cancelTakeOver">Cancel</button>';
+    }
+    return '<div class="menuHead">Seat open</div>' +
+      '<button type="button" data-menu="takeOverAskSeat" data-seat="' + openIdx + '" class="gold">Take over ' + nm + "'s seat</button>";
+  }
+  return '<div class="menuNote">No seat actions right now.</div>';
+}
+function renderPaneMenu() {
+  const m = $('squadsMenu'); if (!m) return;
+  const html = paneMenuHtml();
+  if (m.innerHTML !== html) m.innerHTML = html;
+  m.hidden = !paneMenuOpen || !html;
+  const b = $('squadsMore'); if (b) b.setAttribute('aria-expanded', paneMenuOpen && !!html ? 'true' : 'false');
+}
+$('squadsMore').onclick = e => { e.stopPropagation(); paneMenuOpen = !paneMenuOpen; renderPaneMenu(); };
+$('squadsMenu').onclick = e => {
+  const b = e.target.closest('button[data-menu]'); if (!b) return;
+  const act = b.dataset.menu, sid = b.dataset.sid, seatIdx = b.dataset.seat == null ? NaN : Number(b.dataset.seat);
+  if (act === 'leaveAsk') { paneMenuOpen = true; leaveAsk(); }
+  else if (act === 'leaveDo') { paneMenuOpen = false; leaveDo(); }
+  else if (act === 'leaveCancel') { paneMenuOpen = true; leaveCancel(); }
+  else if (act === 'handOverAsk') { paneMenuOpen = true; handOverAsk(sid); }
+  else if (act === 'handOverDo') { paneMenuOpen = false; handOverDo(sid); }
+  else if (act === 'cancelHandOver') { paneMenuOpen = true; cancelHandOver(); }
+  else if (act === 'takeOverAskSeat') { paneMenuOpen = true; takeOverAskSeat(seatIdx); }
+  else if (act === 'takeOverSeat') { paneMenuOpen = false; closeSheet(); takeOverSeat(seatIdx); }
+  else if (act === 'cancelTakeOver') { paneMenuOpen = true; cancelTakeOver(); }
+  else if (act === 'approveTakeover') { paneMenuOpen = false; approveTakeover(); }
+  else if (act === 'denyTakeover') { paneMenuOpen = false; denyTakeover(); }
+  renderPaneMenu();
+};
+// ---- Chat "⋯" actions: copy the transcript, jump to newest, hide the system chips ----
+let chatMenuOpen = false, chatHideSys = false;
+try { chatHideSys = localStorage.vplChatHideSys === '1'; } catch (e) {}
+function applyChatPrefs() { const b = document.querySelector('.chatBody'); if (b) b.classList.toggle('noSys', chatHideSys); }
+function closeChatMenu() { chatMenuOpen = false; const m = $('chatMenu'); if (m) m.hidden = true; const b = $('chatMore'); if (b) b.setAttribute('aria-expanded', 'false'); }
+function chatTranscript() {
+  return [...document.querySelectorAll('#log > *')].map(n => {
+    if (n.classList.contains('sysStrip')) return '· ' + String(n.textContent || '').trim();
+    const body = n.querySelector('.chatBubble'); if (!body) return '';
+    const who = n.querySelector('.chatMeta b'), tm = n.querySelector('.chatMeta span');
+    const head = [(who ? who.textContent : '').trim(), tm ? '(' + String(tm.textContent || '').trim() + ')' : ''].filter(Boolean).join(' ');
+    return (head ? head + ': ' : '') + body.textContent;
+  }).filter(Boolean).join('\n');
+}
+function renderChatMenu() {
+  const m = $('chatMenu'); if (!m) return;
+  const log = $('log');
+  const atBottom = !log || (log.scrollHeight - log.scrollTop - log.clientHeight) < 8;
+  const html = '<div class="menuHead">Chat</div>' +
+    '<button type="button" data-chat="copy">Copy chat</button>' +
+    '<button type="button" data-chat="bottom"' + (atBottom ? ' disabled' : '') + '>Jump to newest</button>' +
+    '<button type="button" data-chat="sys">' + (chatHideSys ? 'Show system messages' : 'Hide system messages') + '</button>';
+  if (m.innerHTML !== html) m.innerHTML = html;
+  m.hidden = !chatMenuOpen;
+  const b = $('chatMore'); if (b) b.setAttribute('aria-expanded', chatMenuOpen ? 'true' : 'false');
+}
+$('chatMore').onclick = e => { e.stopPropagation(); chatMenuOpen = !chatMenuOpen; renderChatMenu(); };
+$('chatMenu').onclick = async e => {
+  const b = e.target.closest('button[data-chat]'); if (!b || b.disabled) return;
+  const act = b.dataset.chat;
+  if (act === 'copy') {
+    const text = chatTranscript();
+    if (!text.trim()) { toast('Nothing to copy yet.'); return; }
+    try { await navigator.clipboard.writeText(text); toast('Chat copied'); }
+    catch (err) { toast('Could not copy the chat.'); }
+  } else if (act === 'bottom') {
+    const log = $('log'); if (log) log.scrollTop = log.scrollHeight;
+    toast('Jumped to the newest message');
+  } else if (act === 'sys') {
+    chatHideSys = !chatHideSys;
+    try { localStorage.vplChatHideSys = chatHideSys ? '1' : '0'; } catch (err) {}
+    applyChatPrefs(); renderChatMenu();
+    return;   // keep the menu open so the swapped label is visible
+  }
+  closeChatMenu();
+};
+$('log').addEventListener('scroll', () => { if (chatMenuOpen) renderChatMenu(); });
+applyChatPrefs();
 addEventListener('resize', syncViewport);
 if (window.visualViewport) {
   visualViewport.addEventListener('resize', syncViewport);
@@ -1388,6 +2813,9 @@ $('chatForm').onsubmit = e => {
   e.preventDefault();
   const v = $('msg').value.trim();
   if (!v) return;
+  const now = Date.now();
+  if (now - lastChatEmit < 700) { toast('Slow down a little — one message per second.'); return; }
+  lastChatEmit = now;
   s.emit('chat', Array.from(v).slice(0, 200).join('')); $('msg').value = ''; $('msg').focus();
 };
 async function shareText(title, text) {
@@ -1397,7 +2825,7 @@ async function shareText(title, text) {
 }
 let summaryPromise = null;
 function ensureSummary() {
-  if (window.VPLSummary) return Promise.resolve();
+  if (window.PPLSummary || window.VPLSummary) return Promise.resolve();
   if (!summaryPromise) summaryPromise = new Promise((resolve, reject) => {
     const sc = document.createElement('script');
     sc.src = '/summary.js';
@@ -1407,39 +2835,66 @@ function ensureSummary() {
   });
   return summaryPromise;
 }
+function getSummary() { return window.PPLSummary || window.VPLSummary; }
+function resultsData() { return dataState() || S; }
 async function shareTeam(i) {
-  const tm = S && S.teams[i]; if (!tm) return;
-  try { await ensureSummary(); await shareText('VPL — ' + tm.name, VPLSummary.teamText(tm)); }
+  const D = resultsData(), tm = D && D.teams && D.teams[i]; if (!tm) return;
+  try { await ensureSummary(); await shareText('VPL — ' + tm.name, getSummary().teamText(tm)); }
   catch (e) { toast('Could not open the share sheet.'); }
 }
 async function posterBlob() {
   await ensureSummary();
   const cv = document.createElement('canvas');
-  VPLSummary.drawPoster(cv, S);
+  getSummary().drawPoster(cv, resultsData());
   window.__posterCanvas = cv;
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   if (!blob) throw new Error('poster blob failed');
   return blob;
 }
+// Save the squad poster as a PNG file. A real file download is the primary path, so on a phone the image lands
+// in Downloads / Photos for that player. iOS Safari ignores <a download> on blob images, so there the file-share
+// sheet is used ("Save Image"), with the download as the fallback if it is cancelled or stalls.
 async function sharePoster() {
-  if (!S) return;
+  const D = resultsData();
+  if (!D || !Array.isArray(D.teams) || !D.teams.length) { toast('Results are not ready yet.'); return; }
+  const btn = $('sharePosterBtn'); if (btn) btn.disabled = true;
+  const NAME = 'vpl-squads.png';
   try {
     const blob = await posterBlob();
-    const file = new File([blob], 'vpl-squads.png', { type: 'image/png' });
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'VPL — final squads', text: 'VPL auction — final squads' }); return; }
-      catch (e) { if (e && e.name === 'AbortError') return; }
+    const cv = window.__posterCanvas;
+    if (!blob || !blob.size || !cv || !cv.width || !cv.height) throw new Error('empty poster');
+    const file = (typeof File === 'function') ? new File([blob], NAME, { type: 'image/png' }) : null;
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const canFileShare = !!(file && isIOS && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+    if (canFileShare) {
+      try {
+        // Race a stalled share sheet so the download fallback still runs.
+        await Promise.race([
+          navigator.share({ files: [file], title: 'VPL — final squads', text: 'VPL auction — final squads' }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('share-stalled')), 8000))
+        ]);
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;   // the player cancelled on purpose
+        // unsupported / stalled / blocked → fall through to a real download
+      }
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = 'vpl-squads.png';
+    const a = document.createElement('a');
+    let url;
+    try { url = URL.createObjectURL(blob); } catch (e) { url = cv.toDataURL('image/png'); }
+    a.href = url; a.download = NAME; a.rel = 'noopener'; a.style.display = 'none';
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-    toast('Poster saved — share it in your group!');
-  } catch (e) { toast('Could not build the poster.'); }
+    if (String(url).startsWith('blob:')) setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 10000);
+    toast('Poster saved as ' + NAME + ' — open your Downloads');
+  } catch (e) {
+    toast('Could not save the poster — please try again.');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 async function shareSummary() {
-  if (!S) return;
-  try { await ensureSummary(); await shareText('VPL auction summary', VPLSummary.fullText(S)); }
+  const D = resultsData(); if (!D) return;
+  try { await ensureSummary(); await shareText('VPL auction summary', getSummary().fullText(D)); }
   catch (e) { toast('Could not open the share sheet.'); }
 }
 let installEvt = null;
@@ -1458,26 +2913,35 @@ let ROSTER = [], hubTab = 'all', hubRole = '', hubQuery = '';
 let stars = new Set();
 try { const st = JSON.parse(localStorage.vplStars || '[]'); if (Array.isArray(st)) stars = new Set(st); } catch (e) {}
 function saveStars() { try { localStorage.vplStars = JSON.stringify([...stars]); } catch (e) {} }
-function openHub(tab) { if (tab) hubTab = tab; $('hub').hidden = false; renderHub(); }
+function updateScrollFade(el) {
+  if (!el) return;
+  const max = el.scrollWidth - el.clientWidth;
+  el.classList.toggle('fadeL', el.scrollLeft > 1);
+  el.classList.toggle('fadeR', max - el.scrollLeft > 1);
+}
+function updateHubFades() { updateScrollFade($('hubTabs')); updateScrollFade($('hubRoles')); }
+function openHub(tab) { if (tab) hubTab = tab; $('hub').hidden = false; renderHub(); updateHubFades(); }
 function closeHub() { $('hub').hidden = true; }
 // Where a player stands right now. The auction never exposes the queue order, only these four states.
 function hubStatus(name) {
-  if (S) {
-    if (S.soldLog && S.soldLog.some(x => x.name === name)) return 'sold';
-    if (S.unsold && S.unsold.some(x => x.name === name)) return 'unsold';
-    if (S.cur && S.cur.name === name) return 'current';
+  const D = dataState();
+  if (D) {
+    if (D.soldLog && D.soldLog.some(x => x.name === name)) return 'sold';
+    if (D.unsold && D.unsold.some(x => x.name === name)) return 'unsold';
+    if (D.cur && D.cur.name === name) return 'current';
   }
   return 'upcoming';
 }
 function ownerCell(name) {
-  const sold = S && S.soldLog ? S.soldLog.find(x => x.name === name) : null;
+  const D = dataState();
+  const sold = D && D.soldLog ? D.soldLog.find(x => x.name === name) : null;
   if (sold) return { cls: 'sold', text: (sold.emoji ? sold.emoji + ' ' : '') + sold.team, price: sold.price };
   const st = hubStatus(name);
   if (st === 'unsold') return { cls: 'unsold', text: 'Unsold', price: 0 };
   if (st === 'current') return { cls: '', text: 'On the block', price: 0 };
   return { cls: '', text: 'Upcoming', price: 0 };
 }
-function roleTint(r) { return ({ BAT: '#ff9f43', WK: '#2ee08b', 'WK-BAT': '#2ee08b', FAST: '#38bdf8', SPIN: '#c084fc', AR: '#ffc928' })[r] || '#9dc4b3'; }
+function roleTint(r) { return ({ BAT: '#ff9f43', 'WK-BAT': '#2ee08b', FAST: '#38bdf8', SPIN: '#c084fc', AR: '#ffc928' })[normRole(r)] || '#9dc4b3'; }
 // Two-line row: full name (and status) on top, role / price / owner below.
 function playerRow(p) {
   const own = ownerCell(p.name);
@@ -1494,18 +2958,18 @@ function playerRow(p) {
     + '</div>';
 }
 function teamDash(i) {
-  const t = S && S.teams[i];
+  const D = dataState(), t = D && D.teams[i];
   if (!t) return '';
-  const roles = ['BAT', 'WK', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
-  const spent = 10000 - t.budget;
-  const counts = roles.map(r => '<span class="' + (t.squad.some(x => x.role === r) ? '' : 'miss') + '">' + esc(roleLabel(r)) + ' ' + t.squad.filter(x => x.role === r).length + '</span>');
-  const top = t.squad.slice().sort((a, b) => b.price - a.price)[0];
-  const missing = roles.filter(r => !t.squad.some(x => x.role === r));
+  const roles = ROLES, squad = t.squad || [];
+  const spent = t.spent != null ? t.spent : 10000 - t.budget;
+  const counts = roles.map(r => '<span class="' + (squad.some(x => normRole(x.role) === r) ? '' : 'miss') + '">' + esc(roleLabel(r)) + ' ' + squad.filter(x => normRole(x.role) === r).length + '</span>');
+  const top = squad.slice().sort((a, b) => b.price - a.price)[0];
+  const missing = roles.filter(r => !squad.some(x => normRole(x.role) === r));
   return '<div class="dashCard" style="--tc:' + teamColor(t, i) + '">'
     + '<div class="dashName">' + esc(teamEmoji(t, i)) + ' ' + esc(t.name) + (i === seat ? ' · YOU' : '') + '</div>'
     + '<div class="dashRow"><span>Left ' + fmt(t.budget) + '</span><span>Spent ' + fmt(spent) + '</span></div>'
     + '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, Math.round(spent / 100))) + '%"></i></div>'
-    + '<div class="dashRow"><span>Max ' + fmt(t.max) + '</span><span>Squad ' + t.squadCount + '/15 · Need ' + t.need + '</span></div>'
+    + '<div class="dashRow"><span>Max ' + fmt(t.max) + '</span><span>Squad ' + t.squadCount + '/' + squadMaxOf(D) + ' · Need ' + t.need + '</span></div>'
     + '<div class="roleCounts">' + counts.join('') + '</div>'
     + '<div class="dashRow"><span>Missing</span><span>' + (missing.length ? missing.map(roleLabel).join(', ') : 'all roles covered') + '</span></div>'
     + '<div class="dashRow"><span>Top buy</span><span>' + (top ? esc(top.name) + ' ' + fmt(top.price) : '—') + '</span></div>'
@@ -1515,30 +2979,36 @@ function etaText() {
   if (!S || S.phase !== 'live') return '';
   const lots = S.remaining + (S.round === 1 ? S.unsold.length : 0);
   if (!lots) return '';
-  return '~' + Math.max(1, Math.round((lots * 15 + 6) / 60)) + ' min';
+  // Average active time per resolved player (server-tracked, pauses excluded). Hide the estimate until
+  // at least one player has been resolved and a sensible average exists.
+  const avg = Number(S.avgPlayerMs);
+  if (S.avgPlayerMs == null || !isFinite(avg) || avg <= 0) return '';
+  const secs = lots * avg / 1000;
+  if (!isFinite(secs) || secs > 86400) return '';
+  return '~' + Math.max(1, Math.round(secs / 60)) + ' min';
 }
 function dashboardHtml() {
-  const total = ROSTER.length || 40;
-  const soldN = S ? S.soldLog.length : 0;
+  const D = dataState(), total = ROSTER.length || 40;
+  const soldN = D && Array.isArray(D.soldLog) ? D.soldLog.length : 0;
   const pct = total ? Math.round(soldN / total * 100) : 0;
-  const left = S ? S.remaining + (S.round === 1 ? S.unsold.length : 0) : 0;
+  const left = D ? (D.remaining || 0) + (D.round === 1 && Array.isArray(D.unsold) ? D.unsold.length : 0) : 0;
   return '<div class="twoCol">' + [0, 1].map(teamDash).join('') + '</div>'
     + '<div class="hubSection">Auction progress</div>'
-    + '<div class="slotLine"><span class="dashProg">' + soldN + '/' + total + ' sold · R' + (S ? S.round : 1) + ' · ' + left + ' to go</span><span class="dashProg">' + pct + '%</span></div>'
+    + '<div class="slotLine"><span class="dashProg">' + soldN + '/' + total + ' sold · R' + (D ? D.round : 1) + ' · ' + left + ' to go</span><span class="dashProg">' + pct + '%</span></div>'
     + '<div class="bar" style="--tc:var(--gold)"><i style="width:' + pct + '%"></i></div>'
     + '<div class="slotLine"><span>Estimated time left</span><span class="dashProg">' + (etaText() || '—') + '</span></div>';
 }
 function mySquadHtml() {
-  const t = S && S.teams[seat];
+  const D = dataState(), t = D && D.teams[seat];
   if (seat < 0 || !t) return '<p class="hubEmpty">You are watching — join as a captain to build a squad.</p>';
-  const spent = 10000 - t.budget;
-  const roles = ['BAT', 'WK', 'WK-BAT', 'FAST', 'SPIN', 'AR'];
-  const body = roles.map(r => {
-    const a = t.squad.filter(x => x.role === r);
+  const spent = t.spent != null ? t.spent : 10000 - t.budget;
+  const body = ROLES.map(r => {
+    const a = (t.squad || []).filter(x => normRole(x.role) === r)
+      .sort((x, y) => (y.price || 0) - (x.price || 0) || String(x.name || '').localeCompare(String(y.name || '')));
     if (!a.length) return '';
     return '<div class="hubRoleHead">' + esc(roleLabel(r)) + ' · ' + a.length + '</div>' + a.map(x => '<div class="slotLine"><span>' + esc(x.name) + '</span><span>' + fmt(x.price) + '</span></div>').join('');
   }).join('') || '<p class="hubEmpty">No players bought yet.</p>';
-  return '<div class="slotLine"><span>Slots left</span><span>' + (15 - t.squadCount) + ' of 15 · ' + t.need + ' more to reach 12</span></div>'
+  return '<div class="slotLine"><span>Slots left</span><span>' + Math.max(0, squadMaxOf(D) - t.squadCount) + ' of ' + squadMaxOf(D) + ' · ' + t.need + ' more to reach ' + squadMinOf(D) + '</span></div>'
     + '<div class="slotLine"><span>Spent</span><span>' + fmt(spent) + ' of ₹10,000 · left ' + fmt(t.budget) + '</span></div>'
     + '<div class="hubSection">My squad by role</div>' + body
     + '<div class="slotLine"><span>Watchlist (starred)</span><span>' + stars.size + ' players</span></div>';
@@ -1553,18 +3023,20 @@ function renderHub() {
   if (!listTab) {
     $('hubBody').innerHTML = hubTab === 'teams' ? dashboardHtml() : mySquadHtml();
     $('hubEmpty').hidden = true;
+    updateHubFades();
     return;
   }
-  $('hubRoles').innerHTML = [['', 'All roles'], ['BAT', 'BAT'], ['WK', 'WK'], ['WK-BAT', roleLabel('WK-BAT')], ['FAST', 'FAST'], ['SPIN', 'SPIN'], ['AR', 'AR']]
+  $('hubRoles').innerHTML = [['', 'All roles'], ...ROLES.map(r => [r, roleLabel(r)])]
     .map(([r, label]) => '<button class="roleChip' + (hubRole === r ? ' on' : '') + '" type="button" data-role="' + r + '" aria-pressed="' + (hubRole === r ? 'true' : 'false') + '">' + esc(label) + '</button>').join('');
   const q = hubQuery.trim().toLowerCase();
-  let list = ROSTER.filter(p => (!q || String(p.name).toLowerCase().includes(q) || String(p.role).toLowerCase().includes(q)) && (!hubRole || p.role === hubRole));
+  let list = ROSTER.filter(p => (!q || String(p.name).toLowerCase().includes(q) || String(normRole(p.role)).toLowerCase().includes(q)) && (!hubRole || normRole(p.role) === hubRole));
   if (hubTab === 'sold') list = list.filter(p => hubStatus(p.name) === 'sold').sort((a, b) => (ownerCell(b.name).price || 0) - (ownerCell(a.name).price || 0));
   else if (hubTab === 'unsold') list = list.filter(p => hubStatus(p.name) === 'unsold');
   else if (hubTab === 'upcoming') list = list.filter(p => hubStatus(p.name) === 'upcoming');
   if (hubTab !== 'sold') list = list.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
   $('hubBody').innerHTML = list.map(playerRow).join('');
   $('hubEmpty').hidden = list.length > 0;
+  updateHubFades();
 }
 // Wishlist: a starred player raises a one-off alert the moment it is on the block.
 let lastStarAlert = '';
@@ -1581,6 +3053,9 @@ $('infoBtn').onclick = () => { if ($('hub').hidden) openHub(); else closeHub(); 
 $('hubClose').onclick = closeHub;
 $('hubTabs').onclick = e => { const b = e.target.closest('.hubTab'); if (b) { hubTab = b.dataset.hub; renderHub(); } };
 $('hubRoles').onclick = e => { const b = e.target.closest('.roleChip'); if (b) { hubRole = b.dataset.role || ''; renderHub(); } };
+$('hubTabs').addEventListener('scroll', () => updateScrollFade($('hubTabs')), { passive: true });
+$('hubRoles').addEventListener('scroll', () => updateScrollFade($('hubRoles')), { passive: true });
+addEventListener('resize', () => { if ($('hub') && !$('hub').hidden) updateHubFades(); });
 $('hubSearch').oninput = () => { hubQuery = $('hubSearch').value; renderHub(); };
 $('hubBody').onclick = e => { const b = e.target.closest('.pStar'); if (b) { toggleStar(b.dataset.name); } };
 s.on('roster', r => { ROSTER = Array.isArray(r) ? r : []; renderHub(); });

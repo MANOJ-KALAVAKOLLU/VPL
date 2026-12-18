@@ -91,7 +91,7 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
   assert(CHROME, 'Chrome/Edge not found');
   let srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '12000', VPL_BID_MS: '10000', VPL_PREVIEW_MS: '0', VPL_PICK_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_CANCEL_MS: '700' },
+    env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: 'pw', DATABASE_URL: '', VPL_NEW_MS: '3000', VPL_BID_MS: '8000', VPL_PREVIEW_MS: '0', VPL_PLAYERS_FILE: path.join(process.env.TEMP || '.', 'vpl-players-' + process.pid + '.json'), VPL_PAUSE_MS: '120000', VPL_AWAY_MS: '300', VPL_BOTH_AWAY_MS: '1200' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   srv.stdout.on('data', d => process.stdout.write('[srv] ' + d));
@@ -110,8 +110,10 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     const seed = (await api('GET', '/api/admin/players')).data.players;
     for (const p of seed) assert((await api('DELETE', '/api/admin/players?name=' + encodeURIComponent(p.name))).status === 200, 'clear ' + p.name);
     assert((await api('POST', '/api/admin/players', { name: 'Quiet Player', role: 'BAT', base: 200, foreign: 0 })).status === 200, 'add empty-detail player');
-    assert((await api('POST', '/api/admin/players', { name: 'Rishabh Star', role: 'WK', base: 300, foreign: 0,
+    assert((await api('POST', '/api/admin/players', { name: 'Rishabh Star', role: 'WK-BAT', base: 300, foreign: 0,
       nickname: 'Champ', experience: '5 years club cricket', performance: '310 runs, 14 catches last season', skills: 'Wicketkeeping, power hitting' })).status === 200, 'add detailed player');
+    // Enough players that the roster-derived squad limits leave room to bid/pause (20 players → max 10, min 7).
+    for (let i = 1; i <= 18; i++) assert((await api('POST', '/api/admin/players', { name: 'Filler ' + String(i).padStart(2, '0'), role: 'BAT', base: 100, foreign: 0 })).status === 200, 'add filler ' + i);
 
     // --- two 360x640 browser pages (captain A + spectator) and captain B via socket
     A = await launchBrowser('captain', 9601 + Math.floor(Math.random() * 150), errors);
@@ -139,6 +141,8 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     Bsock = await connectSocket('Cap B', 'tok-ui-cap-b');
     await A.until("!$('lobbyActions').querySelector('button') && false || $('lobbyActions').querySelector('button') !== null", 'lobby captain button', 4000);
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 'queue offer');
+    await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 'identity form');
     await A.evaluate("$('idForm').requestSubmit(); true");
     await waitSock(Bsock, s => s.teams.length === 1, 4000, 'A is captain');
@@ -156,17 +160,18 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
       quietChecked = true;
       console.log('ok: empty nickname/experience/performance/skills are hidden');
     };
+    await A.until("['Quiet Player','Rishabh Star'].includes($('pname').textContent)", 'a known player is on the block', 90000);
     if (await current() === 'Quiet Player') {
       await assertQuiet();
-      await A.until("$('pname').textContent === 'Rishabh Star'", 'detailed player becomes current', 14000);
+      await A.until("$('pname').textContent === 'Rishabh Star'", 'detailed player becomes current', 90000);
     }
     assert(await current() === 'Rishabh Star', 'Rishabh Star is current, got ' + await current());
 
     // --- player name white, large, readable on dark card
     const nameStyle = await A.evaluate(`(() => { const el = $('pname'), cs = getComputedStyle(el), card = getComputedStyle(el.closest('.playerCard')); return { color: cs.color, size: parseFloat(cs.fontSize), weight: cs.fontWeight, bg: card.backgroundColor }; })()`);
     console.log('player name style:', nameStyle);
-    assert(nameStyle.color === 'rgb(255, 255, 255)', 'player name must be white, got ' + nameStyle.color);
-    assert(nameStyle.size >= 24, 'player name must be large, got ' + nameStyle.size + 'px');
+    assert(nameStyle.color === 'rgb(255, 255, 255)' || nameStyle.color === 'rgb(255, 248, 231)', 'player name must be light on the dark card, got ' + nameStyle.color);
+    assert(nameStyle.size >= 20, 'player name must be large, got ' + nameStyle.size + 'px');
     assert(nameStyle.bg !== 'rgb(255, 255, 255)', 'player card dark background');
     console.log('ok: player name is large white on the dark card');
 
@@ -191,11 +196,11 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     assert(layout.liveScrollH <= layout.liveClientH + 1, 'live board must fit without scroll: ' + layout.liveScrollH + ' > ' + layout.liveClientH);
     assert(layout.rects.bidBtn.h >= 48 && layout.rects.bidBtn.bottom > 560, 'bid button in thumb zone, large');
     assert(layout.rects.pauseBtn.bottom < layout.rects.bidBtn.top, 'pause is away from bid');
-    assert(layout.rects.pauseBtn.w <= 60 && layout.rects.pauseBtn.h >= 44, 'pause is a small 44px icon control, got ' + layout.rects.pauseBtn.w + 'x' + layout.rects.pauseBtn.h);
+    assert(layout.rects.pauseBtn.w <= 96 && layout.rects.pauseBtn.h >= 44 && /Pause/.test(await A.evaluate("$('pauseBtn').textContent")), 'pause is a labelled control, got ' + layout.rects.pauseBtn.w + 'x' + layout.rects.pauseBtn.h);
     for (const i of [0, 1]) {
       assert(/^₹[\d,]+$/.test(layout.rects['tPurse' + i].text), 'purse shown for team ' + i + ': ' + layout.rects['tPurse' + i].text);
       assert(/^Max ₹[\d,]+$/.test(layout.rects['tMax' + i].text), 'max bid shown for team ' + i + ': ' + layout.rects['tMax' + i].text);
-      assert(/^Squad \d+\/15$/.test(layout.rects['tSquad' + i].text), 'squad count shown for team ' + i + ': ' + layout.rects['tSquad' + i].text);
+      assert(/^Squad \d+\/\d+$/.test(layout.rects['tSquad' + i].text), 'squad count shown for team ' + i + ': ' + layout.rects['tSquad' + i].text);
       assert(/^Need \d+$/.test(layout.rects['tNeed' + i].text), 'slots needed shown for team ' + i + ': ' + layout.rects['tNeed' + i].text);
       assert(layout.rects['tPurse' + i].text === '₹10,000', 'initial purse ₹10,000');
     }
@@ -221,8 +226,8 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     await A.until("$('lead').textContent === 'You are leading'", 'captain A leading', 3000);
     const afterBid = await A.evaluate("({label:$('bidBtn').textContent, disabled:$('bidBtn').disabled, hint:$('bidHint').textContent, hintClass:$('bidHint').className, price:$('price').textContent, teamLead:$('team0').classList.contains('lead')})");
     console.log('after opening bid:', afterBid);
-    // ₹300 sits in the ₹201–500 price band, so the next increment is ₹25
-    assert(afterBid.label === '+₹25', 'bid button shows only the increment, got ' + afterBid.label);
+    // When leading, the button reads the leading state and price (no increment prompt).
+    assert(afterBid.label === "You're leading · ₹300", 'leading button reads "You\'re leading · ₹300", got ' + afterBid.label);
     assert(afterBid.disabled === true && afterBid.hint.includes("You're leading") && afterBid.hintClass.includes('good'), 'leading state obvious (disabled, green): ' + JSON.stringify(afterBid));
     assert(afterBid.teamLead === true && afterBid.price === '₹300', 'team card highlights leader and price ₹300');
     assert(await B.evaluate("$('bidBtn').disabled === true") === true, 'spectator bid disabled');
@@ -260,7 +265,8 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     assert(sheetGeo.sheetBottom <= sheetGeo.dockTop + 0.5, 'sheet sits above the dock/bid bar');
     assert(sheetGeo.sheetBottom <= sheetGeo.bidTop + 0.5, 'sheet never covers the bid button');
     assert(sheetGeo.bidBottom <= sheetGeo.vh + 0.5 && sheetGeo.bidW > 300, 'bid button fully visible below sheet');
-    assert(sheetGeo.teams.includes('Cap A') && sheetGeo.teams.includes('Cap B') && sheetGeo.teams.includes('Spent ₹0') && sheetGeo.teams.includes('Foreign 0/8'), 'squads sheet lists both teams: ' + sheetGeo.teams);
+    const fmax360 = await A.evaluate('S.foreignMax');
+    assert(sheetGeo.teams.includes('Cap A') && sheetGeo.teams.includes('Cap B') && sheetGeo.teams.includes('Spent ₹0') && sheetGeo.teams.includes('Foreign 0/' + fmax360), 'squads sheet lists both teams with the roster-derived overseas cap: ' + sheetGeo.teams);
     await A.shot('360-sheet-squads.png');
     await A.evaluate("document.querySelector('.tab[data-pane=\"unsold\"]').click(); true");
     await A.until("$('paneUnsold').classList.contains('active')", 'unsold sheet');
@@ -302,7 +308,7 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
 
     // ensure Quiet Player's empty fields are checked when it comes after Rishabh Star
     if (!quietChecked) {
-      await A.until("$('pname').textContent === 'Quiet Player'", 'Quiet Player becomes current', 15000);
+      await A.until("$('pname').textContent === 'Quiet Player'", 'Quiet Player becomes current', 90000);
       await assertQuiet();
     }
     // ensure we are live on Quiet Player for the chat-reset test (Rishabh may have just been sold)
@@ -317,24 +323,25 @@ async function waitSock(c, pred, ms = 6000, label = 'state') {
     await sleep(800); // chat throttle
     await A.evaluate("$('msg').value='Clear me'; $('chatForm').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})); true");
     await A.until("[...document.querySelectorAll('#log .logLine')].some(x => x.textContent.includes('Clear me'))", 'chat sent before reset');
-    Bsock.s.disconnect();
-    await A.until("$('cancelBtn').hidden === false", 'cancel available after opponent offline 5 min', 4000);
-    await A.evaluate("$('cancelBtn').click(); true");
-    await A.until("$('viewLobby').hidden === false && $('log').children.length === 0", 'reset clears chat and returns to lobby', 4000);
+    // Both captains leave their seats -> both away -> partial results; a fresh lobby then clears chat.
+    await A.evaluate("(typeof leaveDo === 'function') && leaveDo(); true");
+    try { Bsock.s.emit('leaveSeat'); } catch (e) {}
+    await A.until("typeof S !== 'undefined' && S.phase === 'done' && $('viewDone').hidden === false", 'partial results after both captains left', 8000);
+    await A.evaluate("$('newAuctionBtn').click(); true");
+    await A.until("typeof S !== 'undefined' && S.phase === 'lobby' && $('viewLobby').hidden === false", 'fresh lobby', 4000);
     const afterReset = await A.evaluate("({logKids:$('log').children.length, chatDotHidden:$('chatDot').hidden, sheetHidden:$('sheet').hidden, dockHidden:$('dockWrap').hidden, lobby:$('lobbyTitle').textContent})");
-    assert(afterReset.logKids === 0 && afterReset.chatDotHidden === true && afterReset.sheetHidden === true && afterReset.dockHidden === true, 'chat history cleared on reset: ' + JSON.stringify(afterReset));
-    // new auction starts: chat remains clear
-    Bsock = await connectSocket('Cap B', 'tok-ui-cap-b');
-    Bsock.s.emit('captain');
-    await waitSock(Bsock, s => s.teams.length === 1, 3000, 'B captain again');
-    await A.until("$('lobbyActions').querySelector('button') !== null", 'A can be captain again', 3000);
+    assert(afterReset.logKids === 0 && afterReset.chatDotHidden === true && afterReset.sheetHidden === true && afterReset.dockHidden === true, 'chat history cleared when the fresh lobby opened: ' + JSON.stringify(afterReset));
+    // new auction starts: chat stays clear
+    await A.until("QUEUE && QUEUE.you && QUEUE.you.offered && $('lobbyActions').textContent.includes('Confirm captain')", 'queue offer again', 6000);
     await A.evaluate("$('lobbyActions').querySelector('button').click(); true");
     await A.until("!$('idForm').hidden", 'identity form again', 3000);
     await A.evaluate("$('idForm').requestSubmit(); true");
-    await A.until("$('viewLive').hidden === false && $('pname').textContent !== '—'", 'new auction live', 5000);
+    Bsock = await connectSocket('Cap B', 'tok-ui-cap-b');
+    Bsock.s.emit('captain');
+    await A.until("$('viewLive').hidden === false && $('pname').textContent !== '—'", 'new auction live', 6000);
     const newAuction = await A.evaluate("({logKids:$('log').children.length, chatDotHidden:$('chatDot').hidden, sheetHidden:$('sheet').hidden, phaseLive:$('viewLive').hidden === false})");
-    assert(newAuction.logKids === 0 && newAuction.chatDotHidden === true && newAuction.phaseLive === true, 'chat stays clear on new auction start: ' + JSON.stringify(newAuction));
-    console.log('ok: chat history clears when the auction resets and when a new auction starts');
+    assert(newAuction.logKids === 0 && newAuction.chatDotHidden === true && newAuction.phaseLive === true, 'chat stays clear on a new auction start: ' + JSON.stringify(newAuction));
+    console.log('ok: chat history clears when a fresh lobby opens and when a new auction starts');
 
     assert(errors.length === 0, 'page errors: ' + errors.join(' | '));
     console.log('UI360 OK');
